@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: Apache-2.0
+import {RIG_LIMITS,requireRig,finite,vector,worlds,rotate,inverse,add,sub} from "./rig-format.js";
+function slerp(a,b,u){
+ let dot=a.reduce((s,x,i)=>s+x*b[i],0);if(dot<0){b=b.map(x=>-x);dot=-dot;}
+ let q;
+ if(dot>.9995)q=a.map((v,i)=>v+(b[i]-v)*u);
+ else{const angle=Math.acos(Math.min(1,dot)),s=Math.sin(angle);q=a.map((v,i)=>(v*Math.sin((1-u)*angle)+b[i]*Math.sin(u*angle))/s);}
+ const n=Math.hypot(...q);return q.map(x=>x/n);
+}
+function interpolate(track,time){
+ const {times,values,path}=track;
+ if(time<=times[0])return values[0];if(time>=times.at(-1))return values.at(-1);
+ let lo=0,hi=times.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(times[m]<=time)lo=m;else hi=m;}
+ const u=(time-times[lo])/(times[hi]-times[lo]),a=values[lo],b=values[hi];
+ return path==="rotation"?slerp(a,b,u):a.map((v,i)=>v+(b[i]-v)*u);
+}
+export function samplePose(rig,clipName=null,time=0){
+ const local=rig.joints.map(j=>({t:j.t,q:j.q}));
+ if(clipName!==null){
+  const clip=rig.clips.find(c=>c.name===clipName);requireRig(clip&&finite(time,0,clip.duration),"unknown clip or sample time");
+  for(const track of clip.tracks)local[track.joint][track.path==="translation"?"t":"q"]=interpolate(track,time);
+ }
+ const jointWorld=worlds(rig.joints,local),positions=new Float64Array(rig.positions.length*3),normals=rig.normals?new Float64Array(positions.length):null;
+ const transforms=jointWorld.map((w,i)=>({current:w,rest:rig.rest[i],iq:inverse(rig.rest[i].q)}));
+ for(let i=0;i<rig.positions.length;i++){
+  const p=rig.positions[i],n=rig.normals?.[i];
+  let out=[0,0,0],normal=[0,0,0];
+  for(let k=0;k<4;k++){
+   const weight=rig.weights[i][k];if(weight===0)continue;
+   const {current,rest,iq}=transforms[rig.jointIndices[i][k]];
+   const x=add(rotate(current.q,rotate(iq,sub(p,rest.t))),current.t);
+   out=out.map((v,j)=>v+x[j]*weight);
+   if(n){const y=rotate(current.q,rotate(iq,n));normal=normal.map((v,j)=>v+y[j]*weight);}
+  }
+  requireRig(vector(out,3,-33000,33000),"deformation coordinate bound");positions.set(out,i*3);
+  if(normals){const len=Math.hypot(...normal);requireRig(len>1e-8,"collapsed skinned normal");normals.set(normal.map(v=>v/len),i*3);}
+ }
+ const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(let i=0;i<positions.length;i++){const k=i%3;min[k]=Math.min(min[k],positions[i]);max[k]=Math.max(max[k],positions[i]);}
+ return {positions,normals,jointWorld,bounds:{min,max},root:jointWorld[0].t};
+}
+export const DEFAULT_RIG_PROFILE=Object.freeze({format:"foundry.rig-profile.v1",frames:17,positionM:.001,rootM:.001,loopM:.001,envelopes:[],attachments:[]});
+export function validateRigProfile(p){
+ requireRig(p&&Object.keys(p).sort().join(",")==="attachments,envelopes,format,frames,loopM,positionM,rootM"&&p.format===DEFAULT_RIG_PROFILE.format&&Number.isInteger(p.frames)&&p.frames>=2&&p.frames<=RIG_LIMITS.frames&&["positionM","rootM","loopM"].every(k=>finite(p[k],0,100)),"comparison profile");
+ const names=new Set();
+ for(const [key,limit] of [["envelopes",16],["attachments",32]]){
+  requireRig(Array.isArray(p[key])&&p[key].length<=limit,"profile region budget");
+  for(const e of p[key]){
+   requireRig(e&&typeof e.name==="string"&&e.name.length>=1&&e.name.length<=64&&!names.has(e.name),"region name");names.add(e.name);
+   if(key==="envelopes")requireRig(Object.keys(e).sort().join(",")==="max,min,name"&&vector(e.min,3,-33000,33000)&&vector(e.max,3,-33000,33000)&&e.min.every((v,i)=>v<=e.max[i]),"envelope");
+   else requireRig(Object.keys(e).sort().join(",")==="joint,name,offset,region"&&typeof e.joint==="string"&&e.joint.length<=64&&typeof e.region==="string"&&e.region.length>=1&&e.region.length<=64&&vector(e.offset,3),"attachment mapping");
+  }
+ }
+ return JSON.parse(JSON.stringify(p));
+}
+function distance(a,b){return Math.hypot(...sub(a,b));}
+function maxDelta(a,b){
+ requireRig(a.length===b.length,"vertex correspondence");
+ let max=0,sum=0;
+ for(let i=0;i<a.length;i+=3){const d=Math.hypot(a[i]-b[i],a[i+1]-b[i+1],a[i+2]-b[i+2]);max=Math.max(max,d);sum+=d*d;}
+ return {maximumM:max,rmsM:Math.sqrt(sum/(a.length/3))};
+}
+export function advisoryPose(rig,pose,profile){
+ return {envelopes:profile.envelopes.map(e=>({name:e.name,contains:pose.bounds.min.every((v,k)=>v>=e.min[k]&&pose.bounds.max[k]<=e.max[k])})),
+  attachments:profile.attachments.map(e=>{
+   const i=rig.joints.findIndex(j=>j.name===e.joint);requireRig(i>=0,"unknown attachment joint "+e.joint);
+   const w=pose.jointWorld[i];return {name:e.name,joint:e.joint,region:e.region,positionM:add(w.t,rotate(w.q,e.offset))};
+  })};
+}
+export function compareRig(a,b,config=DEFAULT_RIG_PROFILE){
+ const profile=validateRigProfile(config),checks={};
+ function check(k,value,threshold){checks[k]={value,threshold,status:value<=threshold?"PASS":"FAIL"};}
+ const compatible=a.positions.length===b.positions.length&&a.indices.length===b.indices.length&&a.indices.every((v,i)=>v===b.indices[i])&&a.joints.length===b.joints.length&&a.joints.every((j,i)=>j.name===b.joints[i].name&&j.parent===b.joints[i].parent)&&a.clips.length===b.clips.length&&a.clips.every(c=>b.clips.some(x=>x.name===c.name&&x.duration===c.duration));
+ checks.correspondence={status:compatible?"PASS":"NOT RUN",reason:"exact vertex/index ordering, named hierarchy and clip duration contract"};
+ const material=JSON.stringify(a.appearance)===JSON.stringify(b.appearance);
+ checks.material={status:material?"PASS":"FAIL",reason:"exact supported opaque PBR factors"};
+ if(!compatible)return {format:"foundry.rig-comparison.v1",profile,checks,clips:[],numericalDisposition:material?"NOT RUN":"FAIL",visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN"};
+ const restA=samplePose(a),restB=samplePose(b),rest=maxDelta(restA.positions,restB.positions);
+ check("restPose",rest.maximumM,profile.positionM);
+ const restJoints=Math.max(...restA.jointWorld.map((w,i)=>distance(w.t,restB.jointWorld[i].t)));
+ check("restJoints",restJoints,profile.positionM);
+ let deform=0,root=0,loop=0;
+ const clips=[];
+ for(const clip of a.clips){
+  const rows=[];let first,last;
+  for(let i=0;i<profile.frames;i++){
+   const time=clip.duration*i/(profile.frames-1),x=samplePose(a,clip.name,time),y=samplePose(b,clip.name,time);
+   if(i===0)first=[x,y];if(i===profile.frames-1)last=[x,y];
+   const delta=maxDelta(x.positions,y.positions),rootDelta=distance(sub(x.root,first[0].root),sub(y.root,first[1].root));
+   deform=Math.max(deform,delta.maximumM);root=Math.max(root,rootDelta);
+   rows.push({time,...delta,rootMotionDeltaM:rootDelta,sourceBounds:x.bounds,candidateBounds:y.bounds,sourceAdvisory:advisoryPose(a,x,profile),candidateAdvisory:advisoryPose(b,y,profile)});
+  }
+  // Report absolute closure independently; compare per-vertex loop displacement
+  // rather than merely comparing two scalar magnitudes.
+  const x=first[0].positions,y=first[1].positions,u=last[0].positions,v=last[1].positions;
+  const dx=Float64Array.from(u,(z,i)=>z-x[i]),dy=Float64Array.from(v,(z,i)=>z-y[i]),closure=maxDelta(dx,dy);
+  loop=Math.max(loop,closure.maximumM);
+  clips.push({name:clip.name,duration:clip.duration,sourceClosureM:maxDelta(x,u).maximumM,candidateClosureM:maxDelta(y,v).maximumM,closureDeltaM:closure.maximumM,rows});
+ }
+ check("deformation",deform,profile.positionM);check("rootMotion",root,profile.rootM);check("loopDisplacement",loop,profile.loopM);
+ // Authored normals are intentionally not equivalence-qualified in AF-005.
+ checks.animatedNormals={status:"NOT RUN",reason:"pose-normal equivalence not qualified"};
+ return {format:"foundry.rig-comparison.v1",profile,checks,rest,clips,numericalDisposition:Object.values(checks).some(c=>c.status==="FAIL")?"FAIL":"NOT RUN",visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN"};
+}
