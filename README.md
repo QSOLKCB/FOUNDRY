@@ -14,7 +14,7 @@ Polygon counts and file sizes are useful budgets, not measures of visual quality
 
 ## Development status
 
-**AF-002 — EQUIVALENCE ENGINE, v0.2.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds a local numerical comparison CLI; AF-003 onwards are roadmap targets. See [status and evidence](docs/AF-001-STATUS.md).
+**AF-003 — OPTIMISATION ENGINE, v0.3.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 onwards are roadmap targets. See [status and evidence](docs/AF-003-STATUS.md).
 
 | Capability | Planned milestone |
 | --- | --- |
@@ -88,7 +88,7 @@ bun scripts/asset_foundry.js optimise \
     ~/Downloads/models/revenant-candidate.glb detailed
 ```
 
-The example assumes the source exists at that local path; use your own path. Optimisation emits a new `.pending.glb` and matching JSON receipt, never the final output. Originals and candidates should remain outside the public checkout. A custom budget JSON file can replace the preset argument (for example `{"triangles":12000,"dimension":1024,"images":2,"bytes":4194304}`). See [usage and qualification](docs/USAGE.md). No third-party asset is bundled. Numerical comparison is available in AF-002. Promotion remains deferred to AF-003.
+The example assumes the source exists at that local path; use your own path. Optimisation emits a new `.pending.glb` and matching JSON receipt, never the final output. Originals and candidates should remain outside the public checkout. A custom budget JSON file can replace the preset argument (for example `{"triangles":12000,"dimension":1024,"images":2,"bytes":4194304}`). See [usage and qualification](docs/USAGE.md). No third-party asset is bundled. Numerical comparison is available in AF-002. AF-003 provides explicit reviewed promotion; no automatic approval.
 
 ## Equivalence Engine (AF-002)
 
@@ -101,6 +101,17 @@ uv run --no-project --python 3.13 --with-requirements requirements-af002.txt \
 ```
 
 Bun provides the shared inspector; Python runs the pinned numerical backend. Blender is not required for comparison. Use the explicit Revenant profile and --revenant to reproduce the benchmark with the exact private binaries. Read [numerical contract](docs/EQUIVALENCE.md) and [AF-002 evidence](docs/AF-002-STATUS.md). Numerical checks do not constitute visual acceptance or redistribution approval.
+
+## Optimisation Engine (AF-003)
+
+```sh
+uv run --no-project --python 3.13 --with-requirements requirements-af002.txt \
+  python scripts/optimisation.py sweep SOURCE.glb /tmp/foundry-sweep
+```
+
+The default plan evaluates three Blender targets twice each and selects only candidates satisfying every budget and mandatory numerical preservation check. Eligible does not mean approved. Use the assessment and review-template commands, and explicit promotion only after actual maintainer review. All new output paths are outside the checkout. See [optimisation contract](docs/OPTIMISATION.md) and [AF-003 status](docs/AF-003-STATUS.md).
+
+Public browser laboratory: [FOUNDRY](https://qsolkcb.github.io/FOUNDRY/foundry/). Blender transformations and numerical comparisons remain local CLI capabilities.
 
 ## Development documents
 

@@ -26,7 +26,7 @@ For each check use PASS, FAIL, NOT RUN or NOT APPLICABLE, with an explanation. N
 6. Review redistribution rights independently.
 7. Promote only for the declared use and rights scope, through a reviewed operation which revalidates all identities and evidence. Preserve the original and the candidate receipt.
 
-Until AF-003 implements and tests a promotion workflow, optimised outputs remain pending. Do not manually relabel an unreviewed candidate as qualified. Qualification receipts bind the exact bytes, profile/schema/algorithm versions, evidence and reviewer. Changes invalidate affected decisions; old receipts remain historical records rather than transferable approvals.
+AF-003 provides an explicit local promotion workflow, documented in [OPTIMISATION.md](OPTIMISATION.md). Optimised outputs remain pending or rejected until the complete numerical and reviewed promotion contract is satisfied. Do not manually relabel an unreviewed candidate as qualified. Qualification receipts bind the exact bytes, profile/schema/algorithm versions, evidence and reviewer. Changes invalidate affected decisions; old receipts remain historical records rather than transferable approvals.
 
 ## Numerical correctness
 
