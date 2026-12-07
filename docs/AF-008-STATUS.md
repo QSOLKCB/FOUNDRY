@@ -42,3 +42,13 @@ marker after timeout. These two modules are unchanged. This is not the
 full committed catalogue suite or actual numerical/Blender execution.
 Additional source review adds per-trial identity, mandatory comparison
 receipt gate checks, filename search and per-item status.
+
+Exact scripts/catalogue_inspect.js and inherited GLB/rig/demo sources
+at a9c2c971a9391a9ddaf45968e69a585e03cd4bd1 also passed 22 isolated V8 assertions across
+six cases: static and skeletal fixtures, opposite-kind rejection,
+malformed bytes and invalid kind. Stdin, Buffer, UTF-8 and SHA-256 were
+adapted; SHA-256 adapter checked against the known abc vector. Native
+Bun is not available here. The subsequent change binds fresh numerical
+receipts to the exact job plan/profile and verifies complete sweep
+trial order and selection. Native catalogue orchestration, AF-002
+and Blender tests remain outstanding.

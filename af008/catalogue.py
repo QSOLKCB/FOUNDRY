@@ -162,9 +162,11 @@ def captured_bytes(store,task,key):
     return data
 
 
-def pair_ok(eq,a,b):
+def pair_ok(eq,a,b,profile=None):
     body=unseal(eq)
     require(body.get('format')=='foundry.equivalence.v1' and body.get('source',{}).get('sha256')==a and body.get('candidate',{}).get('sha256')==b,'pair receipt identity')
+    if profile is not None:
+        require(body.get('profile')==profile and body.get('profileSha256')==digest(canonical(profile)),'pair profile identity')
     required={'bounds','pivot','area','degeneracy','surfaceP95','surfaceMaximum','faceNormals',
               'authoredNormals','silhouette','material','texture','surfaceColor'}
     checks=body.get('checks')
@@ -214,14 +216,14 @@ def process(store,task,project):
                                      project['optimisation'],project['equivalence'],project['itemTimeoutSeconds'])
         require(read(source)==a and (b is None or read(candidate)==b),'worker input changed')
         body=unseal(receipt)
-        require(body.get('sourceSha256')==source_sha,'worker source identity')
+        require(body.get('sourceSha256')==source_sha and body.get('plan')==project['optimisation'],'worker source/project identity')
         raw=canonical(receipt);require(len(raw)<=MAX_RECORD,'worker receipt budget')
         ev=store.put(raw)
         entries=[source_entry]
         if op=='compare':
             require(body.get('format')=='foundry.optimisation-assessment.v1','assessment format')
             row=body['assessment'];candidate_sha=digest(b)
-            eq=pair_ok(row['equivalence'],source_sha,candidate_sha)
+            eq=pair_ok(row['equivalence'],source_sha,candidate_sha,project['equivalence'])
             require(row['candidateSha256']==candidate_sha and row['metrics']==br['metrics'] and
                     type(row['eligible']) is bool and row['eligible']==(code==0),'assessment identity/disposition')
             require(not row['eligible'] or not row['budgetIssues'] and eq.get('numericalDisposition')=='PASS','assessment gate')
@@ -229,7 +231,13 @@ def process(store,task,project):
             entries.append(entry(task,br,issues,bseal,'derived' if row['eligible'] and not issues else 'rejected',source_sha,ev))
             return ('COMPLETE' if entries[-1]['role']=='derived' else 'REJECTED'),entries,ev
         require(body.get('format')=='foundry.optimisation-sweep.v1' and type(body.get('trials')) is list and 1<=len(body['trials'])<=4,'sweep format/trials')
-        require((body.get('selected') is not None)==(code==0),'sweep disposition')
+        require(body.get('profile')==project['equivalence'] and body.get('profileSha256')==digest(canonical(project['equivalence'])),'sweep profile identity')
+        plan=project['optimisation']
+        expected=[(f't{i+1:02d}-r{j+1:02d}',t,j+1) for i,t in enumerate(plan['targets']) for j in range(plan['repeat'])]
+        require([(r.get('id'),r.get('target'),r.get('repeat')) for r in body['trials']]==expected,'complete sweep trial identity')
+        eligible=[r for r in body['trials'] if r.get('eligible') is True]
+        selected=min(eligible,key=lambda x:(x['metrics']['triangles'],x['metrics']['bytes'],x['id']))['id'] if eligible else None
+        require(body.get('selected')==selected and (selected is not None)==(code==0),'sweep disposition')
         for row in body['trials']:
             if 'asset' not in row:continue
             ident_=row['id'];require(type(ident_) is str and re.fullmatch(r't0[1-4]-r0[1-2]',ident_),'trial identity')
@@ -237,7 +245,7 @@ def process(store,task,project):
             group='pending' if row['eligible'] else 'rejected'
             require(row['asset']==f'{group}/{ident_}.glb','trial asset path')
             data=read(output/group/f'{ident_}.glb');candidate_sha=digest(data)
-            eq=pair_ok(row['equivalence'],source_sha,candidate_sha)
+            eq=pair_ok(row['equivalence'],source_sha,candidate_sha,project['equivalence'])
             cr,ci,cseal=inspection(store,data,'static',project)
             require(row['candidateSha256']==candidate_sha and row['metrics']==cr['metrics'],'trial asset identity')
             require(not row['eligible'] or not row['budgetIssues'] and eq.get('numericalDisposition')=='PASS','trial gate')
@@ -276,7 +284,7 @@ def verify_entry(store,e,task,project):
         require(e['role']=='promoted-record' and ev.get('format')=='foundry.promotion.v1' and ev.get('candidateSha256')==e['sha256']==task['inputs']['candidate']['sha256'] and e['budgetIssues']==issues,'promotion record linkage')
         pair_ok(ev['freshEquivalence'],e['sourceSha256'],e['sha256'])
         return
-    require(e['role'] in ('derived','rejected'),'numerical entry role')
+    require(e['role'] in ('derived','rejected') and ev.get('plan')==project['optimisation'],'numerical entry role/project')
     if op=='compare':
         require(ev.get('format')=='foundry.optimisation-assessment.v1' and e['sha256']==task['inputs']['candidate']['sha256'],'comparison record linkage')
         rows=[ev['assessment']]
@@ -286,7 +294,7 @@ def verify_entry(store,e,task,project):
     matched=False
     for row in rows:
         if row.get('candidateSha256')!=e['sha256'] or row.get('metrics')!=e['metrics'] or (op=='optimise' and row.get('id')!=e['trialId']):continue
-        eq=pair_ok(row['equivalence'],e['sourceSha256'],e['sha256'])
+        eq=pair_ok(row['equivalence'],e['sourceSha256'],e['sha256'],project['equivalence'])
         combined=sorted(set(issues+row['budgetIssues']))
         eligible=row['eligible'] is True and not combined and eq.get('numericalDisposition')=='PASS'
         if e['role']==('derived' if eligible else 'rejected') and e['budgetIssues']==combined:matched=True
@@ -321,7 +329,7 @@ def validate_result(store,rec,job,task):
             evidence=unseal(decode(store.get(b['evidenceSha256'],MAX_RECORD)))
             require(evidence.get('sourceSha256')==task['inputs']['source']['sha256'],'item evidence source')
             if op=='optimise':
-                require(evidence.get('format')=='foundry.optimisation-sweep.v1' and [r['id'] for r in evidence['trials'] if 'asset' in r]==[e['trialId'] for e in b['entries'][1:]],'complete ordered sweep inventory')
+                require(evidence.get('format')=='foundry.optimisation-sweep.v1' and evidence.get('plan')==job['project']['optimisation'] and evidence.get('profile')==job['project']['equivalence'] and evidence.get('profileSha256')==digest(canonical(job['project']['equivalence'])) and [r['id'] for r in evidence['trials'] if 'asset' in r]==[e['trialId'] for e in b['entries'][1:]],'complete ordered sweep inventory')
     return rec
 
 

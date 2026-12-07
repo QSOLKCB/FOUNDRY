@@ -28,12 +28,13 @@ def inspect(data, kind, timeout):
             'metrics':m,'pixels':0,'texturePixels':0,'rig':None,'runtime':{'bun':'TEST-DOUBLE'}}
 
 
-def eq(a,b,status='PASS'):
+def eq(a,b,status='PASS',profile=None):
     # Test-double receipt shape only, not actual numerical evidence.
     checks={k:{'status':'PASS'} for k in ('bounds','pivot','area','degeneracy','surfaceP95','surfaceMaximum',
                                         'faceNormals','authoredNormals','silhouette','material','texture','surfaceColor')}
     return s.seal({'format':'foundry.equivalence.v1','source':{'sha256':a},'candidate':{'sha256':b},
-                   'numericalDisposition':status,'checks':checks,'admission':[{'status':'PASS'},{'status':'PASS'}]})
+                   'numericalDisposition':status,'checks':checks,'admission':[{'status':'PASS'},{'status':'PASS'}],
+                   'profile':profile,'profileSha256':s.digest(s.canonical(profile))})
 
 
 class CatalogueTests(unittest.TestCase):
@@ -160,10 +161,9 @@ class CatalogueTests(unittest.TestCase):
         def numerical(op,src,candidate,output,plan,profile,timeout):
             self.assertEqual(src.read_bytes(),self.a.read_bytes())
             self.assertEqual(candidate.read_bytes(),self.b.read_bytes())
-            return 2,s.seal({'format':'foundry.optimisation-assessment.v1','sourceSha256':a,
+            return 2,s.seal({'format':'foundry.optimisation-assessment.v1','sourceSha256':a,'plan':plan,
                 'assessment':{'candidateSha256':b,'metrics':inspect(candidate.read_bytes(),'static',timeout)['metrics'],
-                              'budgetIssues':[],'eligible':False,'equivalence':s.seal({'format':'foundry.equivalence.v1',
-                              'source':{'sha256':a},'candidate':{'sha256':b},'numericalDisposition':'FAIL'})}})
+                              'budgetIssues':[],'eligible':False,'equivalence':eq(a,b,'FAIL',profile)}})
         # This source-level orchestration test needs no AF-002 dependencies.
         validate=c.validate_project
         with patch.object(c,'validate_project',side_effect=lambda p,numerical=False:validate(p,False)),patch.object(worker,'numerical',side_effect=numerical):
@@ -183,10 +183,10 @@ class CatalogueTests(unittest.TestCase):
         def sweep(op,src,candidate,output,plan,profile,timeout):
             output.mkdir();(output/'pending').mkdir()
             (output/'pending'/'t01-r01.glb').write_bytes(self.b.read_bytes())
-            row={'id':'t01-r01','asset':'pending/t01-r01.glb','eligible':True,'candidateSha256':b,
+            row={'id':'t01-r01','target':plan['targets'][0],'repeat':1,'asset':'pending/t01-r01.glb','eligible':True,'candidateSha256':b,
                  'metrics':inspect(self.b.read_bytes(),'static',timeout)['metrics'],'budgetIssues':[],
-                 'equivalence':eq(a,b)}
-            return 0,s.seal({'format':'foundry.optimisation-sweep.v1','sourceSha256':a,'selected':'t01-r01','trials':[row]})
+                 'equivalence':eq(a,b,profile=profile)}
+            return 0,s.seal({'format':'foundry.optimisation-sweep.v1','sourceSha256':a,'plan':plan,'profile':profile,'profileSha256':s.digest(s.canonical(profile)),'selected':'t01-r01','trials':[row]})
         validate=c.validate_project
         with patch.object(c,'validate_project',side_effect=lambda p,numerical=False:validate(p,False)),patch.object(worker,'numerical',side_effect=[subprocess.TimeoutExpired('test',1),]):
             self.create('sweep',task(self.a,operation='optimise'),task(self.b))
@@ -201,9 +201,9 @@ class CatalogueTests(unittest.TestCase):
 
     def test_missing_mandatory_pair_checks_cannot_be_a_successful_entry(self):
         a,b=map(lambda p:s.digest(p.read_bytes()),(self.a,self.b))
-        malformed=s.seal({'format':'foundry.equivalence.v1','source':{'sha256':a},'candidate':{'sha256':b},'numericalDisposition':'PASS'})
         def numerical(op,src,candidate,output,plan,profile,timeout):
-            return 0,s.seal({'format':'foundry.optimisation-assessment.v1','sourceSha256':a,
+            malformed=s.seal({'format':'foundry.equivalence.v1','source':{'sha256':a},'candidate':{'sha256':b},'numericalDisposition':'PASS','profile':profile,'profileSha256':s.digest(s.canonical(profile))})
+            return 0,s.seal({'format':'foundry.optimisation-assessment.v1','sourceSha256':a,'plan':plan,
                 'assessment':{'candidateSha256':b,'metrics':inspect(candidate.read_bytes(),'static',timeout)['metrics'],
                               'budgetIssues':[],'eligible':True,'equivalence':malformed}})
         validate=c.validate_project
