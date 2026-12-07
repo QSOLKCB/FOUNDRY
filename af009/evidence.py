@@ -159,6 +159,47 @@ def inventory(out):
     return rows
 
 
+BROWSER_RECEIPTS={'browser-foundry':'foundry-smoke.json','browser-laboratory':'af004-browser.json',
+                  'browser-armature':'af005-browser.json','browser-lod':'af006-browser.json','browser-sdk':'af007-browser.json'}
+
+
+def gate_evidence(out,name,who,cycles):
+    """Check required result records, not just successful process exit."""
+    if name=='inspection':
+        row=json.loads(read(out/'logs/inspection.log',MAX_LOG))
+        require(row['format']=='foundry.trust-inspection.v1' and row['status']=='PASS' and
+                row['requested']==row['completed']==row['failuresRejected']==cycles,'inspection receipt')
+    elif name in ('nearest','batch','preview'):
+        row=unseal(read_json(out/(name+'.json')))
+        require(row['head']==who['head'] and row['tree']==who['tree'] and row['result']['status']=='PASS','observatory identity')
+        result=row['result']
+        if name=='nearest':
+            require(row['workload']=='nearest' and result['warmQueryMs']['count']==min(cycles,30) and result['maxOracleErrorM']<=1e-12,'nearest workload receipt')
+        elif name=='batch':
+            require(row['workload']=='batch' and result['requested']==cycles and result['completed']+result['expectedFailures']==cycles and result['expectedFailures']==cycles//10 and result['sourceUnchanged'] is True and not result['audit']['issues'] and not result['audit']['pending'] and not result['audit']['unreferencedObjects'],'batch workload receipt')
+        else:
+            require(result['requested']==result['completed']==result['failuresRejected']==cycles and result['finalGeometry']==result['finalTextures']==0 and not row['errors'] and not row['external'],'preview workload receipt')
+    elif name in BROWSER_RECEIPTS:
+        row=read_json(out/name/BROWSER_RECEIPTS[name])
+        require(row['head']==who['head'] and row.get('tree',who['tree'])==who['tree'] and row['errors']==[] and row['external']==[],'browser smoke receipt')
+        if name!='browser-foundry':
+            require(len(row['disposedCycles'])==6 and all(x['geometries']==x['textures']==0 for x in row['disposedCycles']),'browser disposal receipt')
+    elif name=='blender-cli':
+        row=read_json(out/name/'cli-smoke.json')
+        require(row['head']==who['head'] and row['equivalence']=='NOT RUN' and not row['after']['budgetIssues'],'Blender CLI receipt')
+    elif name in ('blender-sweep','blender-lod'):
+        row=unseal(read_json(out/(name+'.json')))
+        require(row['gitHead']==who['head'] and row['gitTree']==who['tree'],'Blender receipt identity')
+        if name=='blender-sweep':
+            require(row['selected'] is not None and len(row['trials'])==4 and all('asset' in x and not x['budgetIssues'] for x in row['trials']),'Blender sweep receipt')
+        else:
+            require(row['numericalDisposition']=='PASS' and not row['failedLevels'] and len(row['levels'])==3,'Blender LOD receipt')
+    elif name=='blender-catalogue':
+        row=unseal(read_json(out/name/'af008-native.json'))
+        require(row['sourceUnchanged'] is True and row['result']['counts']=={'COMPLETE':1,'CORRUPT':0,'FAILED':0,'REJECTED':0}
+                and row['derived'] and not row['audit']['issues'] and not row['audit']['pending'],'Blender catalogue receipt')
+
+
 def disposition(mode,cycles,rows,environment_):
     expected=QUICK if mode=='quick' else FULL
     require(type(cycles) is int and 1<=cycles<=1000 and [x['name'] for x in rows]==list(expected),'gate inventory')
@@ -183,7 +224,11 @@ def execute(out,mode,cycles):
         require(package==second,'nonreproducible package')
     rows=[]
     for name,args,timeout in commands(out,mode,cycles):
-        row=run_gate(name,args,out,timeout);rows.append(row)
+        row=run_gate(name,args,out,timeout)
+        if row['status']=='PASS':
+            try:gate_evidence(out,name,who,cycles)
+            except (OSError,ValueError,TypeError,KeyError,RuntimeError):row.update(status='FAIL',reason='required gate receipt invalid or missing')
+        rows.append(row)
         print(name,row['status'],round(row['elapsedMs'],1),'ms',flush=True)
     require(identity()==who and source_inventory()==source,'exact source changed during verification')
     status=disposition(mode,cycles,rows,env)
@@ -204,8 +249,12 @@ def verify_evidence(out,expected):
     for row in body['gates']:
         require(row['log']=='logs/'+row['name']+'.log','gate log path')
         require(body['inventory'][row['log']]=={'bytes':row['logBytes'],'sha256':row['logSha256']},'gate log identity')
+        if row['status']=='PASS':gate_evidence(out,row['name'],body,body['cycles'])
     src=unseal(read_json(out/'source-inventory.json'))
     require(src['head']==body['head'] and src['tree']==body['tree'] and body['package']['head']==body['head'] and body['package']['tree']==body['tree'],'exact source/package identity')
     verify(out/'public',expected=body['package']['manifestSha256'])
+    public=read_json(out/'public'/'manifest.json')
+    for name,row in public.items():
+        if name!='.nojekyll':require({k:src['files'][name][k] for k in ('bytes','sha256')}==row,'package/source payload mismatch')
     require(body['releaseApproval']=='NOT RUN' and body['nativeGpuTiming']=='NOT RUN','approval boundary')
     return r

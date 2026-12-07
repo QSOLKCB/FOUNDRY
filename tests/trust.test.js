@@ -38,3 +38,20 @@ test("native CLI denies symlink and FIFO inputs and does not create worktree out
   expect(r.status).toBe(1);expect(r.stderr).toContain("outside checkout");
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("nonfinite referenced attributes and malformed material factors reject",()=>{
+ const normal=(value)=>demoGLB((g,bin)=>{
+  const data=new Uint8Array(bin.length+48);data.set(bin);
+  new Float32Array(data.buffer,bin.length,12).set([value,0,1,0,0,1,0,0,1,0,0,1]);
+  g.bufferViews.push({buffer:0,byteOffset:bin.length,byteLength:48});g.buffers[0].byteLength=data.length;
+  g.accessors.push({bufferView:2,componentType:5126,count:4,type:"VEC3"});g.meshes[0].primitives[0].attributes.NORMAL=2;
+  return data;
+ });
+ expect(inspectGLB(normal(0)).triangles).toBe(4);
+ expect(()=>inspectGLB(normal(NaN))).toThrow("attribute range");
+ expect(()=>inspectGLB(normal(Infinity))).toThrow("attribute range");
+ for(const mutate of [g=>g.materials[0].pbrMetallicRoughness.baseColorFactor=[1,1,1,2],g=>g.materials[0].pbrMetallicRoughness.metallicFactor="1",g=>g.materials[0].doubleSided=1])
+  expect(()=>inspectGLB(demoGLB(mutate))).toThrow("PBR material factor");
+ expect(()=>inspectGLB(demoGLB(g=>g.accessors[0].sparse=false))).toThrow("accessor bounds");
+ expect(()=>inspectGLB(demoGLB(g=>g.animations={}))).toThrow("static meshes only");
+});

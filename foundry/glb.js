@@ -11,6 +11,7 @@ const extensions=new Set(["KHR_materials_specular","KHR_materials_emissive_stren
 const fail=m=>{throw Error("GLB: "+m);};
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const array=(v,max,name)=>{if(!Array.isArray(v)||v.length>max)fail(name+" budget");return v;};
+const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const optional=(v,keys)=>{if(keys.some(k=>v[k]===null))fail("explicit null field");};
 const named=v=>{if(v.name!==undefined&&typeof v.name!=="string")fail("object name");};
 const index=(a,i,name)=>{if(!int(i,0,a.length-1))fail("invalid "+name);return a[i];};
@@ -60,7 +61,7 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  scan(g);
  if(!g||typeof g!=="object"||Array.isArray(g))fail("JSON object");
  optional(g,["scene","extensionsRequired","extensionsUsed","images","textures","samplers","materials","animations","skins","cameras"]);
- if(g?.asset?.version!=="2.0"||g.animations?.length||g.skins?.length||g.cameras?.length)fail("static meshes only");
+ if(g?.asset?.version!=="2.0"||["animations","skins","cameras"].some(k=>g[k]!==undefined&&(!Array.isArray(g[k])||g[k].length!==0)))fail("static meshes only");
  for(const ext of array(g.extensionsRequired??[],8,"required extensions"))if(!extensions.has(ext))fail("unsupported required extension "+ext);
  for(const ext of array(g.extensionsUsed??[],8,"used extensions"))if(!extensions.has(ext)&&ext!=="PTC_onshape_metadata")fail("unsupported extension "+ext);
  const buffers=array(g.buffers,1,"buffers");if(buffers.length!==1||!int(buffers[0].byteLength,1,blen)||blen-buffers[0].byteLength>3)fail("buffer size");
@@ -81,13 +82,25 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
   optional(a,["byteOffset","normalized","sparse","min","max"]);
   if(a.normalized!==undefined&&(typeof a.normalized!=="boolean"||a.normalized&&![5120,5121,5122,5123].includes(a.componentType)))fail("accessor normalization");
   const v=index(views,a.bufferView,"accessor view"),width=components[a.type]*sizes[a.componentType],o=a.byteOffset??0,stride=v.byteStride??width;
-  if(a.sparse||!width||!int(a.count,1,PREVIEW.triangles*3)||!int(o,0,v.byteLength)||stride<width||o+(a.count-1)*stride+width>v.byteLength)fail("accessor bounds");
+  if(a.sparse!==undefined||!width||!int(a.count,1,PREVIEW.triangles*3)||!int(o,0,v.byteLength)||stride<width||o+(a.count-1)*stride+width>v.byteLength)fail("accessor bounds");
   const component=sizes[a.componentType];
   if(o%component||((v.byteOffset??0)+o)%component||stride%component||(v.byteStride!==undefined&&o%stride+width>stride))fail("accessor alignment");
   if(v.byteStride!==undefined&&stride!==width&&Math.floor(o/stride)*stride+a.count*stride>v.byteLength)fail("interleaved accessor bounds");
  }
  const meshes=array(g.meshes,128,"meshes"),nodes=array(g.nodes,PREVIEW.nodes,"nodes"),materials=array(g.materials??[],128,"materials");
- let sourcePrimitives=0,sourceVertices=0,sourceTriangles=0;
+ let sourcePrimitives=0,sourceVertices=0,sourceTriangles=0,scalarWork=0;
+ const checkedAttributes=new Set();
+ function checkAttribute(semantic,id,count){
+  const a=index(accessors,id,"attribute");if(a.count!==count)fail("attribute count");
+  if(semantic==="NORMAL"&&(a.type!=="VEC3"||a.componentType!==5126)||semantic==="TANGENT"&&(a.type!=="VEC4"||a.componentType!==5126))fail("attribute format");
+  if(/^TEXCOORD_[0-3]$/.test(semantic)&&(a.type!=="VEC2"||!(a.componentType===5126||[5121,5123].includes(a.componentType)&&a.normalized===true)))fail("attribute format");
+  if(semantic==="COLOR_0"&&(!["VEC3","VEC4"].includes(a.type)||!(a.componentType===5126||[5121,5123].includes(a.componentType)&&a.normalized===true)))fail("attribute format");
+  if(semantic!=="POSITION"&&a.componentType===5126&&!checkedAttributes.has(id)){
+   checkedAttributes.add(id);const w=components[a.type],v=views[a.bufferView],stride=v.byteStride??w*4,o=start+(v.byteOffset??0)+(a.byteOffset??0);
+   scalarWork+=a.count*w;if(scalarWork>PREVIEW.bufferViewBytes/4)fail("attribute scan budget");
+   for(let i=0;i<a.count;i++)for(let k=0;k<w;k++){const x=d.getFloat32(o+i*stride+k*4,true);if(!Number.isFinite(x)||Math.abs(x)>1e6)fail("attribute range");}
+  }
+ }
  const stats=meshes.map(m=>{
   named(m);optional(m,["weights"]);
   if(m.weights)fail("morph weights");let triangles=0,vertices=0,primitives=0;
@@ -97,7 +110,8 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
    if(++sourcePrimitives>PREVIEW.primitives)fail("source primitive budget");
    const pos=index(accessors,p.attributes?.POSITION,"POSITION");
    if(pos.type!=="VEC3"||pos.componentType!==5126||pos.count>PREVIEW.vertices)fail("POSITION format");
-   for(const i of Object.values(p.attributes))if(index(accessors,i,"attribute").count!==pos.count)fail("attribute count");
+   if(!object(p.attributes))fail("attribute object");
+   for(const [semantic,id] of Object.entries(p.attributes))checkAttribute(semantic,id,pos.count);
    if(p.material!==undefined)index(materials,p.material,"material");
    const ix=p.indices===undefined?null:index(accessors,p.indices,"indices");
    const count=ix?.count??pos.count;
@@ -191,7 +205,13 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  for(const m of materials){
   named(m);optional(m,["pbrMetallicRoughness","doubleSided","alphaMode","alphaCutoff","emissiveFactor"]);
   const p=m.pbrMetallicRoughness??{},s=m.extensions?.KHR_materials_specular??{};
+  if(!object(p))fail("PBR material");
   optional(p,["baseColorFactor","metallicFactor","roughnessFactor"]);
+  const factor=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=1;
+  const vector=(x,n)=>Array.isArray(x)&&x.length===n&&x.every(factor);
+  if(p.baseColorFactor!==undefined&&!vector(p.baseColorFactor,4)||p.metallicFactor!==undefined&&!factor(p.metallicFactor)||p.roughnessFactor!==undefined&&!factor(p.roughnessFactor)||
+     m.doubleSided!==undefined&&typeof m.doubleSided!=="boolean"||m.alphaMode!==undefined&&!["OPAQUE","MASK","BLEND"].includes(m.alphaMode)||
+     m.alphaCutoff!==undefined&&(!Number.isFinite(m.alphaCutoff)||m.alphaCutoff<0)||m.emissiveFactor!==undefined&&!vector(m.emissiveFactor,3))fail("PBR material factor");
   for(const info of [p.baseColorTexture,p.metallicRoughnessTexture,p.metallicRoughnessTexture,m.normalTexture,m.occlusionTexture,m.emissiveTexture,s.specularTexture,s.specularColorTexture])countUse(info);
  }
  const texturePixels=sizesPerTexture.reduce((n,p,i)=>n+p*Math.max(1,uses[i]),0);

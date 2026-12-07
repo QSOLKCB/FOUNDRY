@@ -82,3 +82,11 @@ class TrustTests(unittest.TestCase):
                 worker.run([sys.executable,'-c','import sys,time;sys.stdout.write("x"*100000);sys.stdout.flush();time.sleep(10)'],timeout=3)
         code,data=worker.run([sys.executable,'-c','import sys;sys.stdout.buffer.write(sys.stdin.buffer.read())'],data=b'bounded',timeout=3)
         self.assertEqual((code,data),(0,b'bounded'))
+
+    def test_missing_success_receipt_cannot_pass_semantic_gate(self):
+        from af009.evidence import gate_evidence
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp);(out/'logs').mkdir()
+            with self.assertRaises(OSError):gate_evidence(out,'inspection',{},1000)
+            (out/'logs/inspection.log').write_text('{"format":"foundry.trust-inspection.v1","status":"PASS","requested":1000,"completed":1,"failuresRejected":1}')
+            with self.assertRaises(ValueError):gate_evidence(out,'inspection',{},1000)
