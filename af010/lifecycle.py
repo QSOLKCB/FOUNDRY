@@ -6,8 +6,10 @@ import subprocess
 import sys
 
 from af008.store import canonical, digest, outside, publish_record, read, read_json, require, unseal
-from af009.package import ROOT, identity
-from .distribution import verify as verify_archive, unpack, MAX_ARCHIVE
+from af009.package import ROOT, identity, source_inventory
+from .distribution import verify_bytes, unpack, MAX_ARCHIVE
+
+ORIGINAL_GRID_SHA256='cb23b743016e5893f397ee923f815670fab7ae8808bf7a3d7699941d3f122314'
 
 
 def file_sha(path, limit=48*1024*1024):
@@ -27,6 +29,7 @@ def prepare(output):
     who=identity();out=outside(output);out.mkdir(mode=0o700,exist_ok=False)
     source=out/'source.glb';fixture(source,32)
     original=read(source);source_sha=digest(original)
+    require(source_sha==ORIGINAL_GRID_SHA256,'original fixture identity changed')
     metrics,_=inventory(original,admit(original))
     plan={'format':'foundry.optimisation-plan.v1','budget':dict(CAPS),
           'targets':[{'triangles':512,'dimension':512}],'repeat':1,'timeoutSeconds':120}
@@ -58,6 +61,7 @@ def prepared(out, expected, who):
     out=Path(out);rec=read_json(out/'prepared.json');b=unseal(rec)
     require(rec['receiptSha256']==expected and b['format']=='foundry.release-prepared.v1'
             and all(b[k]==v for k,v in who.items()),'prepared identity')
+    require(b['sourceSha256']==ORIGINAL_GRID_SHA256 and b['selected']=='t01-r01','original release fixture/trial identity')
     sweep=read_json(out/'sweep'/'sweep.json');s=unseal(sweep)
     require(sweep['receiptSha256']==b['sweepSha256'] and s['selected']==b['selected'] and
             s['sourceSha256']==b['sourceSha256'] and s['sourceMetrics']==b['sourceMetrics']
@@ -78,8 +82,10 @@ def prepared(out, expected, who):
 def finish(work, expected, archive, archive_sha, output):
     from af003.engine import promote
     who=identity();work=Path(work);prep,_=prepared(work,expected,who)
-    m=verify_archive(archive,archive_sha)
+    m,payload=verify_bytes(read(archive,MAX_ARCHIVE),archive_sha)
     require(all(m[k]==v for k,v in who.items()),'archive is not current candidate')
+    src=source_inventory()
+    require(all(name in src['files'] and src['files'][name]['sha256']==digest(data) and src['files'][name]['bytes']==len(data) for name,data in payload.items()),'archive payload differs from exact tree')
     # The review template is never filled by automation. The existing
     # promotion engine rejects incomplete review and recomputes equivalence.
     review=read_json(work/'asset-review.json',32768)
@@ -88,6 +94,7 @@ def finish(work, expected, archive, archive_sha, output):
     promotion=promote(work/'source.glb',work/'sweep',work/'asset-review.json',out/'promoted')
     require(promotion['review']==review,'review changed during promotion')
     extracted=out/'distribution';unpack(archive,archive_sha,extracted)
+    for name,data in payload.items():require(read(extracted/name,len(data))==data,'extracted archive identity')
     # Exercise the DISTRIBUTED tools rather than the checkout equivalents.
     require(not (extracted/'.git').exists(),'distribution must not depend on Git checkout')
     run([sys.executable,str(extracted/'scripts/verify_vendor.py')],cwd=extracted)

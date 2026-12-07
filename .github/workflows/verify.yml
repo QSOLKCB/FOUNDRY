@@ -36,6 +36,7 @@ jobs:
           bun test ./tests
           bun scripts/trust_inspect.js 20
           python scripts/trust.py package "$RUNNER_TEMP/foundry-public"
+          python scripts/release.py build "$RUNNER_TEMP/foundry-1.0.0.zip"
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

@@ -66,7 +66,7 @@ def build(output, root=ROOT):
     require(not output.resolve().is_relative_to(root),'distribution outside source tree')
     source=source_inventory(root);who={k:source[k] for k in ('head','tree')}
     names=policy(git(root,'show',who['head']+':'+POLICY))
-    require(set(names)<=set(source['files']),'release file absent from tracked tree')
+    require(set(names)=={name for name in source['files'] if path_ok(name)},'release policy differs from eligible tracked inventory')
     payload={}
     for name in names:
         row=source['files'][name];data=git(root,'cat-file','blob',row['gitBlobSha1'])

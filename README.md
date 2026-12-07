@@ -14,7 +14,7 @@ Polygon counts and file sizes are useful budgets, not measures of visual quality
 
 ## Development status
 
-**AF-009 — TRUST, v0.9.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 adds a bounded skeletal subset, explicit rig authoring, sampled pose comparison and local animation playback. AF-006 adds bounded static LOD generation, original/adjacent preservation gates and measured distance transitions. AF-007 adds portable local packages, independent native runtime admission, ownership sessions and an optional Three.js adapter. AF-008 adds a private content-addressed catalogue, bounded resumable jobs and selected local exports. AF-009 adds targeted admission/file/worker hardening, exact-tree public packaging, a sealed verification bundle and performance/endurance workloads. AF-010 remains a roadmap target. See [status and evidence](docs/AF-009-STATUS.md).
+**AF-010 — THE ASSET REVOLUTION, v1.0.0 release candidate (maintainer acceptance pending).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 adds a bounded skeletal subset, explicit rig authoring, sampled pose comparison and local animation playback. AF-006 adds bounded static LOD generation, original/adjacent preservation gates and measured distance transitions. AF-007 adds portable local packages, independent native runtime admission, ownership sessions and an optional Three.js adapter. AF-008 adds a private content-addressed catalogue, bounded resumable jobs and selected local exports. AF-009 adds targeted admission/file/worker hardening, exact-tree public packaging, a sealed verification bundle and performance/endurance workloads. AF-010 adds a deterministic standalone distribution, original-fixture release lifecycle and explicit exact-release review. See [status and evidence](docs/AF-010-STATUS.md).
 
 | Capability | Planned milestone |
 | --- | --- |
@@ -63,6 +63,15 @@ Native HTML, CSS and ES modules; a pinned local Three.js presentation adapter; B
 
 The toolkit is intended to serve [BlackSector](https://github.com/QSOLKCB/BlackSector), [Seclusion](https://github.com/QSOLKCB/Seclusion), [FPSJS](https://github.com/QSOLKCB/FPSJS), [VANILLAJS](https://github.com/QSOLKCB/VANILLAJS), [Circuit Overdrive](https://github.com/QSOLKCB/Circuit-Overdrive), [Vehicular Warfare](https://github.com/QSOLKCB/Vehicular-Warfare), [E8-Pinball](https://github.com/QSOLKCB/E8-Pinball) and other applications through portable contracts, with [OPT](https://github.com/QSOLKCB/OPT) as a potential optimisation research resource. No consumer integration is claimed today.
 
+## Start here
+
+- [Quick start](docs/QUICKSTART.md) — offline preview and local engineering.
+- [CLI and schema reference](docs/REFERENCE.md) — stable v1.0 interfaces and compatibility.
+- [Migration guide](docs/MIGRATION.md) — historical evidence and package compatibility.
+- [Downstream adoption](docs/ADOPTION.md) — BlackSector and FPSJS integration boundaries.
+- [Release process](docs/RELEASE.md) — exact-tree distribution and maintainer approval.
+- [v1.0.0 release notes](RELEASE-NOTES.md) — candidate scope.
+
 ## Getting started
 
 ```sh
@@ -88,7 +97,7 @@ bun scripts/asset_foundry.js optimise \
     ~/Downloads/models/revenant-candidate.glb detailed
 ```
 
-The example assumes the source exists at that local path; use your own path. Optimisation emits a new `.pending.glb` and matching JSON receipt, never the final output. Originals and candidates should remain outside the public checkout. A custom budget JSON file can replace the preset argument (for example `{"triangles":12000,"dimension":1024,"images":2,"bytes":4194304}`). See [usage and qualification](docs/USAGE.md). No third-party asset is bundled. Numerical comparison is available in AF-002. AF-003 provides explicit reviewed promotion; no automatic approval.
+Use your own local file path or generate the original fixture from the quick start. The private benchmark is optional. Optimisation emits a new `.pending.glb` and matching JSON receipt, never the final output. Originals and candidates should remain outside the public checkout. A custom budget JSON file can replace the preset argument (for example `{"triangles":12000,"dimension":1024,"images":2,"bytes":4194304}`). See [usage and qualification](docs/USAGE.md). No third-party asset is bundled. Numerical comparison is available in AF-002. AF-003 provides explicit reviewed promotion; no automatic approval.
 
 ## Equivalence Engine (AF-002)
 

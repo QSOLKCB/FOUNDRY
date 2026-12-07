@@ -29,6 +29,7 @@ def dossier(work, trust_sha, archive_sha, prepared_sha, lifecycle_sha):
     # the retained extracted source is still exactly the same payload.
     for name,data in payload.items():
         require(read(work/'completed'/'distribution'/name,len(data))==data,'consumed distribution changed')
+    require(read(work/'completed'/'distribution'/'distribution.json')==canonical(m)+b'\n','consumed distribution manifest changed')
     return {'format':'foundry.release-dossier.v1','version':VERSION,'tag':TAG,**who,
             'trustSha256':trust_sha,'publicManifestSha256':trust['package']['manifestSha256'],
             'archiveSha256':archive_sha,'distributionManifestSha256':m['receiptSha256'],
