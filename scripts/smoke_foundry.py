@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native browser preview smoke. Optional private source is never copied into the repo."""
 import argparse
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
+from serve import FoundryHandler
 import hashlib
 import json
 from pathlib import Path
@@ -22,15 +22,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--asset", type=Path)
     parser.add_argument("--evidence", type=Path, required=True)
+    parser.add_argument("--chromium", help="optional already installed Chromium executable")
     args = parser.parse_args()
     args.evidence.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), FoundryHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     origin = f"http://127.0.0.1:{server.server_port}"
     errors, external, rows = [], [], []
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(args=["--enable-unsafe-swiftshader"])
+            browser = pw.chromium.launch(executable_path=args.chromium, args=["--enable-unsafe-swiftshader"])
             try:
                 page = browser.new_page(viewport={"width": 1280, "height": 800})
                 page.on("pageerror", lambda e: errors.append(str(e)))
@@ -43,11 +44,13 @@ def main():
                         req.abort()
                 page.route("**/*", route)
                 page.goto(origin + "/foundry/")
+                # Check the served runtime cannot expose local/private repository paths.
+                require(page.request.get(origin + "/.git/config").status == 404, "private path served")
                 for i in range(3):
                     page.click("#demo")
                     page.wait_for_function("!document.querySelector('#export').disabled")
                     row = json.loads(page.locator("#report").inner_text())
-                    require(row["triangles"] == 4 and abs(row["normalisedSize"][1] - 1.8) < 1e-5, "fixture bounds or count")
+                    require(row["triangles"] == 4 and abs(row["normalisedSize"][1] - 2) < 1e-5, "fixture bounds or count")
                     rows.append(row)
                 page.locator("#file").set_input_files({"name": "invalid.glb", "mimeType": "model/gltf-binary", "buffer": b"invalid"})
                 page.wait_for_function("document.querySelector('#status').textContent.startsWith('GLB:')")
@@ -66,6 +69,12 @@ def main():
                 }))""")
                 require(pixels["colors"] > 2 and pixels["error"] == 0, "blank or invalid preview frame")
                 page.locator("#view").screenshot(path=str(args.evidence / "original-fixture.png"))
+                page.locator("#fitTarget").fill("3")
+                page.check("#envelopeEnabled")
+                page.locator("#envelopeY").fill("2")
+                page.click("#applyProfile")
+                profile_row = json.loads(page.locator("#report").inner_text())
+                require(abs(profile_row["normalisedSize"][1] - 3) < 1e-5 and profile_row["envelopeFits"] is False, "custom fitting or envelope not applied")
                 # Header-valid but undecodable image, then recover to a clean fixture.
                 page.evaluate("""async () => {
                     const {demoGLB}=await import('./demo.js');
@@ -87,14 +96,33 @@ def main():
                 page.click("#demo")
                 page.wait_for_function("!document.querySelector('#export').disabled")
 
+                # Always exercise the asynchronous file selection path with an original
+                # textured fixture, even when no private benchmark is supplied.
+                import base64
+                public_data = page.evaluate("""async () => {
+                    const {demoGLB}=await import('./demo.js');
+                    const canvas=document.createElement('canvas');canvas.width=canvas.height=2;
+                    const ctx=canvas.getContext('2d');ctx.fillStyle='#e7a96c';ctx.fillRect(0,0,2,2);
+                    const png=new Uint8Array(await (await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))).arrayBuffer());
+                    const buffer=demoGLB((g,bin)=>{
+                        const out=new Uint8Array((bin.length+png.length+3)&~3);out.set(bin);out.set(png,bin.length);
+                        g.images=[{bufferView:2,mimeType:'image/png'}];g.textures=[{source:0}];
+                        g.bufferViews.push({buffer:0,byteOffset:bin.length,byteLength:png.length});g.buffers[0].byteLength=out.length;
+                        g.materials[0].pbrMetallicRoughness.baseColorTexture={index:0};return out;
+                    });
+                    return btoa(String.fromCharCode(...new Uint8Array(buffer)));
+                }""")
+                assets = [("textured-original.glb", base64.b64decode(public_data))]
                 if args.asset:
-                    expected_hash = hashlib.sha256(args.asset.read_bytes()).hexdigest()
+                    assets.append((args.asset.name, args.asset.read_bytes()))
+                for asset_name, asset_data in assets:
+                    expected_hash = hashlib.sha256(asset_data).hexdigest()
                     # Hold the selected file read so stale export and category races are observable.
                     page.evaluate("""() => {
                         const read=File.prototype.arrayBuffer;
                         File.prototype.arrayBuffer=function(){File.prototype.arrayBuffer=read;return new Promise((resolve,reject)=>{window.releaseFoundryRead=()=>read.call(this).then(resolve,reject);});};
                     }""")
-                    page.locator("#file").set_input_files(str(args.asset.resolve()))
+                    page.locator("#file").set_input_files({"name": asset_name, "mimeType": "model/gltf-binary", "buffer": asset_data})
                     page.wait_for_function("typeof window.releaseFoundryRead === 'function'")
                     require(page.locator("#export").is_disabled(), "stale export enabled during file read")
                     page.select_option("#category", "prop")
@@ -104,11 +132,11 @@ def main():
                         catch { return false; }
                     }""", arg=expected_hash, timeout=120000)
                     row = json.loads(page.locator("#report").inner_text())
-                    require(row["sha256"] == expected_hash and row["name"] == args.asset.name, "stale private asset evidence")
+                    require(row["sha256"] == expected_hash and row["name"] == asset_name, "stale private asset evidence")
                     require(row["category"] == "prop", "explicit category overwritten while loading")
                     require(row["disposition"] == "local-preview-only", "unexpected asset admission")
                     rows.append(row)
-                    page.locator("#view").screenshot(path=str(args.evidence / "private-model.png"))
+                    page.locator("#view").screenshot(path=str(args.evidence / ("textured-original.png" if asset_name == "textured-original.glb" else "private-model.png")))
                 require(not errors and not external, f"errors={errors}; external={external}")
                 (args.evidence / "foundry-smoke.json").write_text(json.dumps({"browser": browser.version, "rows": rows, "errors": errors, "external": external}, indent=2) + "\n")
             finally:
