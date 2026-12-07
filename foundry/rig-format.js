@@ -122,6 +122,12 @@ export function admitRig(buffer){
    }
    values[i]=row;
   }
+  for(const [key,op] of [["min",Math.min],["max",Math.max]])if(a[key]!==undefined){
+   requireRig(Array.isArray(a[key])&&a[key].length===w,"accessor extrema shape");
+   const extrema=Array(w).fill(key==="min"?Infinity:-Infinity);
+   for(const row of values)for(let k=0;k<w;k++)extrema[k]=op(extrema[k],row[k]);
+   requireRig(a[key].every((v,k)=>typeof v==="number"&&Number.isFinite(v)&&(a.componentType===5126?Math.fround(v):v)===extrema[k]),"accessor extrema mismatch");
+  }
   return values;
  }
  const attr=prim.attributes,positions=read(attr.POSITION,"VEC3",[5126],RIG_LIMITS.vertices);
@@ -153,6 +159,7 @@ export function admitRig(buffer){
    const s=get(samplers,ch.sampler,"sampler index");
    requireRig(fields(s,["input","output","interpolation"],["input","output"])&&(s.interpolation??"LINEAR")==="LINEAR","LINEAR channels only");
    const times=read(s.input,"SCALAR",[5126],RIG_LIMITS.keys).map(v=>v[0]);
+   requireRig(accessors[s.input].min!==undefined&&accessors[s.input].max!==undefined,"animation time extrema required");
    keys+=times.length;requireRig(keys<=RIG_LIMITS.keys&&times.length>=2&&times[0]===0&&times.every((v,i)=>finite(v,0,RIG_LIMITS.duration)&&(i===0||v>times[i-1])),"clip timing/key budget");
    const values=read(s.output,path==="translation"?"VEC3":"VEC4",[5126],RIG_LIMITS.keys,times.length);
    requireRig(values.every(v=>vector(v,path==="translation"?3:4,path==="translation"?-1000:-1,path==="translation"?1000:1)),"animation value range");
@@ -170,6 +177,6 @@ export function admitRig(buffer){
  if(prim.indices!==undefined)staticPrimitive.indices=keep.indexOf(prim.indices);
  const projection={asset:{version:"2.0"},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[staticPrimitive]}],materials:g.materials,buffers:g.buffers,bufferViews:views,accessors:keep.map(i=>accessors[i])};
  const geometry=inspectGLB(packGLB(projection,bin));
- return {format:"foundry.rig.v1",joints,rest,clips,positions,normals,indices,jointIndices,weights,appearance,geometry,sourceJSON:g,sourceBIN:bin};
+ return {format:"foundry.rig.v1",joints,rest,clips,positions,normals,indices,jointIndices,weights,appearance,geometry:{...geometry,bytes:buffer.byteLength,nodes:nodes.length},sourceJSON:g,sourceBIN:bin};
 }
 export function repackRig(rig){return packGLB(rig.sourceJSON,rig.sourceBIN);}

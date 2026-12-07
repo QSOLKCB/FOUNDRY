@@ -39,9 +39,9 @@ export function samplePose(rig,clipName=null,time=0){
  for(let i=0;i<positions.length;i++){const k=i%3;min[k]=Math.min(min[k],positions[i]);max[k]=Math.max(max[k],positions[i]);}
  return {positions,normals,jointWorld,bounds:{min,max},root:jointWorld[0].t};
 }
-export const DEFAULT_RIG_PROFILE=Object.freeze({format:"foundry.rig-profile.v1",frames:17,positionM:.001,rootM:.001,loopM:.001,envelopes:[],attachments:[]});
+export const DEFAULT_RIG_PROFILE=Object.freeze({format:"foundry.rig-profile.v1",frames:17,positionM:.001,rootM:.001,loopM:.001,normalDeg:1,jointDeg:1,requireClosedLoop:false,envelopes:[],attachments:[]});
 export function validateRigProfile(p){
- requireRig(p&&Object.keys(p).sort().join(",")==="attachments,envelopes,format,frames,loopM,positionM,rootM"&&p.format===DEFAULT_RIG_PROFILE.format&&Number.isInteger(p.frames)&&p.frames>=2&&p.frames<=RIG_LIMITS.frames&&["positionM","rootM","loopM"].every(k=>finite(p[k],0,100)),"comparison profile");
+ requireRig(p&&Object.keys(p).sort().join(",")==="attachments,envelopes,format,frames,jointDeg,loopM,normalDeg,positionM,requireClosedLoop,rootM"&&p.format===DEFAULT_RIG_PROFILE.format&&Number.isInteger(p.frames)&&p.frames>=2&&p.frames<=RIG_LIMITS.frames&&["positionM","rootM","loopM"].every(k=>finite(p[k],0,100))&&["normalDeg","jointDeg"].every(k=>finite(p[k],0,180))&&typeof p.requireClosedLoop==="boolean","comparison profile");
  const names=new Set();
  for(const [key,limit] of [["envelopes",16],["attachments",32]]){
   requireRig(Array.isArray(p[key])&&p[key].length<=limit,"profile region budget");
@@ -54,6 +54,15 @@ export function validateRigProfile(p){
  return JSON.parse(JSON.stringify(p));
 }
 function distance(a,b){return Math.hypot(...sub(a,b));}
+function angle(a,b){return 2*Math.acos(Math.min(1,Math.abs(a.reduce((s,v,i)=>s+v*b[i],0))))*180/Math.PI;}
+function normalDelta(a,b){
+ let maximum=0;
+ for(let i=0;i<a.length;i+=3){
+  const dot=a[i]*b[i]+a[i+1]*b[i+1]+a[i+2]*b[i+2];
+  maximum=Math.max(maximum,Math.acos(Math.max(-1,Math.min(1,dot)))*180/Math.PI);
+ }
+ return maximum;
+}
 function maxDelta(a,b){
  requireRig(a.length===b.length,"vertex correspondence");
  let max=0,sum=0;
@@ -75,11 +84,12 @@ export function compareRig(a,b,config=DEFAULT_RIG_PROFILE){
  const material=JSON.stringify(a.appearance)===JSON.stringify(b.appearance);
  checks.material={status:material?"PASS":"FAIL",reason:"exact supported opaque PBR factors"};
  if(!compatible)return {format:"foundry.rig-comparison.v1",profile,checks,clips:[],numericalDisposition:material?"NOT RUN":"FAIL",visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN"};
+ requireRig(a.positions.length*profile.frames*a.clips.length<=2000000,"comparison vertex-frame budget");
  const restA=samplePose(a),restB=samplePose(b),rest=maxDelta(restA.positions,restB.positions);
  check("restPose",rest.maximumM,profile.positionM);
  const restJoints=Math.max(...restA.jointWorld.map((w,i)=>distance(w.t,restB.jointWorld[i].t)));
  check("restJoints",restJoints,profile.positionM);
- let deform=0,root=0,loop=0;
+ let deform=0,root=0,loop=0,absoluteClosure=0,jointAngle=Math.max(...restA.jointWorld.map((w,i)=>angle(w.q,restB.jointWorld[i].q))),normalAngle=restA.normals&&restB.normals?normalDelta(restA.normals,restB.normals):null;
  const clips=[];
  for(const clip of a.clips){
   const rows=[];let first,last;
@@ -88,6 +98,8 @@ export function compareRig(a,b,config=DEFAULT_RIG_PROFILE){
    if(i===0)first=[x,y];if(i===profile.frames-1)last=[x,y];
    const delta=maxDelta(x.positions,y.positions),rootDelta=distance(sub(x.root,first[0].root),sub(y.root,first[1].root));
    deform=Math.max(deform,delta.maximumM);root=Math.max(root,rootDelta);
+   jointAngle=Math.max(jointAngle,...x.jointWorld.map((w,j)=>angle(w.q,y.jointWorld[j].q)));
+   if(normalAngle!==null)normalAngle=Math.max(normalAngle,normalDelta(x.normals,y.normals));
    rows.push({time,...delta,rootMotionDeltaM:rootDelta,sourceBounds:x.bounds,candidateBounds:y.bounds,sourceAdvisory:advisoryPose(a,x,profile),candidateAdvisory:advisoryPose(b,y,profile)});
   }
   // Report absolute closure independently; compare per-vertex loop displacement
@@ -95,10 +107,15 @@ export function compareRig(a,b,config=DEFAULT_RIG_PROFILE){
   const x=first[0].positions,y=first[1].positions,u=last[0].positions,v=last[1].positions;
   const dx=Float64Array.from(u,(z,i)=>z-x[i]),dy=Float64Array.from(v,(z,i)=>z-y[i]),closure=maxDelta(dx,dy);
   loop=Math.max(loop,closure.maximumM);
-  clips.push({name:clip.name,duration:clip.duration,sourceClosureM:maxDelta(x,u).maximumM,candidateClosureM:maxDelta(y,v).maximumM,closureDeltaM:closure.maximumM,rows});
+  const sourceClosureM=maxDelta(x,u).maximumM,candidateClosureM=maxDelta(y,v).maximumM;
+  absoluteClosure=Math.max(absoluteClosure,sourceClosureM,candidateClosureM);
+  clips.push({name:clip.name,duration:clip.duration,sourceClosureM,candidateClosureM,closureDeltaM:closure.maximumM,rows});
  }
  check("deformation",deform,profile.positionM);check("rootMotion",root,profile.rootM);check("loopDisplacement",loop,profile.loopM);
- // Authored normals are intentionally not equivalence-qualified in AF-005.
- checks.animatedNormals={status:"NOT RUN",reason:"pose-normal equivalence not qualified"};
- return {format:"foundry.rig-comparison.v1",profile,checks,rest,clips,numericalDisposition:Object.values(checks).some(c=>c.status==="FAIL")?"FAIL":"NOT RUN",visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN"};
+ check("jointRotation",jointAngle,profile.jointDeg);
+ if(normalAngle!==null)check("animatedNormals",normalAngle,profile.normalDeg);
+ else checks.animatedNormals={status:!a.normals&&!b.normals?"NOT APPLICABLE":"NOT RUN",reason:"authored vertex normals absent on "+(!a.normals&&!b.normals?"both":"one")+" asset(s)"};
+ if(profile.requireClosedLoop)check("absoluteLoopClosure",absoluteClosure,profile.loopM);
+ else checks.absoluteLoopClosure={status:"NOT APPLICABLE",reason:"profile permits non-looping clips; closure distances still reported"};
+ return {format:"foundry.rig-comparison.v1",profile,checks,rest,clips,numericalDisposition:Object.values(checks).some(c=>c.status==="FAIL")?"FAIL":Object.values(checks).some(c=>c.status==="NOT RUN")?"NOT RUN":"PASS",visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN"};
 }

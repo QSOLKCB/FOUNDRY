@@ -12,6 +12,8 @@ ALLOWED = frozenset({
     "foundry/index.html", "foundry/style.css", "foundry/app.js",
     "foundry/compare.html", "foundry/lab.css", "foundry/lab.js",
     "foundry/lab-budget.js", "foundry/lab-evidence.js",
+    "foundry/armature.html", "foundry/armature.css", "foundry/armature.js",
+    "foundry/rig-format.js", "foundry/rig-author.js", "foundry/rig-pose.js",
     "foundry/glb.js", "foundry/profiles.js", "foundry/model.js",
     "foundry/model-bounds.js", "foundry/preview-resources.js",
     "foundry/demo.js", "foundry/catalog.js",

@@ -14,7 +14,7 @@ Polygon counts and file sizes are useful budgets, not measures of visual quality
 
 ## Development status
 
-**AF-004 — MODEL LABORATORY, v0.4.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 onwards are roadmap targets. See [status and evidence](docs/AF-004-STATUS.md).
+**AF-005 — THE ARMATURE, v0.5.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 adds a bounded skeletal subset, explicit rig authoring, sampled pose comparison and local animation playback. AF-006 onwards are roadmap targets. See [status and evidence](docs/AF-005-STATUS.md).
 
 | Capability | Planned milestone |
 | --- | --- |
@@ -116,6 +116,10 @@ Public browser laboratory: [FOUNDRY](https://qsolkcb.github.io/FOUNDRY/foundry/)
 ## Model Laboratory (AF-004)
 
 Open [the comparison laboratory](https://qsolkcb.github.io/FOUNDRY/foundry/compare.html) after deployment, or serve locally and open `/foundry/compare.html`. The original inspector remains available. Load two local GLBs; generate an AF-002 measurement bundle with `--laboratory --receipt /tmp/foundry-measurements.json`, then import it for exact-pair deviation samples and silhouettes. See [laboratory contract](docs/LABORATORY.md) and [AF-004 status](docs/AF-004-STATUS.md). Human visual review remains separate.
+
+## The Armature (AF-005)
+
+Open `/foundry/armature.html` locally or via Pages after deployment. Load the original hinge fixture, scrub and play its clip, inspect joint hierarchy and export local pose evidence. The native CLI supports explicit rig authoring, admission, roundtrip and sampled comparison; see [Armature contract](docs/ARMATURE.md). Animated assets remain excluded from static promotion.
 
 ## Development documents
 

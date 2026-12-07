@@ -57,6 +57,10 @@ jobs:
         run: |
           uv run --no-project --python 3.13 --with-requirements requirements-af002.txt --with playwright==1.56.0 python scripts/smoke_laboratory.py --evidence "${{ runner.temp }}/af004-browser"
           cat "${{ runner.temp }}/af004-browser/af004-browser.json"
+      - name: AF-005 native rig roundtrip, playback and disposal
+        run: |
+          uv run --no-project --with playwright==1.56.0 python scripts/smoke_armature.py --evidence "${{ runner.temp }}/af005-browser"
+          cat "${{ runner.temp }}/af005-browser/af005-browser.json"
   blender-cli:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

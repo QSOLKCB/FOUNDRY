@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Bun CLI. All output paths are exclusive and outside the checkout.
-import {openSync,closeSync,fstatSync,readSync,writeFileSync,realpathSync} from "node:fs";
+import {openSync,closeSync,fstatSync,readSync,writeFileSync,realpathSync,constants,mkdtempSync,linkSync,rmSync,fsyncSync} from "node:fs";
 import {resolve,dirname,basename,sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {admitRig,repackRig,RIG_LIMITS} from "../foundry/rig-format.js";
@@ -9,7 +9,7 @@ import {compareRig,DEFAULT_RIG_PROFILE} from "../foundry/rig-pose.js";
 import {sha256} from "../foundry/lab-evidence.js";
 const root=realpathSync(fileURLToPath(new URL("..",import.meta.url)));
 function read(path,limit){
- const fd=openSync(path,"r");
+ const fd=openSync(path,constants.O_RDONLY|constants.O_NONBLOCK);
  try{
   const s=fstatSync(fd);if(!s.isFile()||s.size<1||s.size>limit)throw Error("regular bounded input required");
   const out=new Uint8Array(s.size+1);let n=0;
@@ -22,7 +22,8 @@ function output(path,data,suffix){
  if(!path.endsWith(suffix))throw Error("output suffix "+suffix);
  const target=resolve(realpathSync(dirname(resolve(path))),basename(path));
  if(target===root||target.startsWith(root+sep))throw Error("output must remain outside checkout");
- writeFileSync(target,data,{flag:"wx"});
+ const folder=mkdtempSync(resolve(dirname(target),".foundry-rig-"));
+ try{const temp=resolve(folder,"output"),fd=openSync(temp,"wx");try{writeFileSync(fd,data);fsyncSync(fd);}finally{closeSync(fd);}linkSync(temp,target);}finally{rmSync(folder,{recursive:true,force:true});}
 }
 const json=b=>JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(b)),pretty=x=>JSON.stringify(x,null,2)+"\n";
 async function load(path){const bytes=read(path,RIG_LIMITS.bytes);return {bytes,rig:admitRig(bytes),sha256:await sha256(bytes)};}
@@ -42,6 +43,8 @@ async function main(){
  if(cmd==="compare"&&(args.length===3||args.length===4)){
   const [a,b]=await Promise.all([load(args[0]),load(args[1])]),p=args[3]?json(read(args[3],16384)):DEFAULT_RIG_PROFILE;
   const result={...compareRig(a.rig,b.rig,p),source:describe(a),candidate:describe(b),runtime:Bun.version,algorithm:"foundry.af005.cpu-rigid-lbs.v1",units:"metres",disposition:"local-only"};
+  const implementation={};for(const path of ["foundry/rig-format.js","foundry/rig-pose.js","foundry/glb.js","scripts/armature.js"])implementation[path]=await sha256(read(resolve(root,path),RIG_LIMITS.bytes));
+  result.implementation=implementation;
   const payload=JSON.stringify(result),receipt={...result,receiptSha256:await sha256(new TextEncoder().encode(payload))};
   output(args[2],pretty(receipt),".json");console.log(pretty({checks:result.checks,numericalDisposition:result.numericalDisposition,receiptSha256:receipt.receiptSha256}));
   process.exitCode=result.numericalDisposition==="PASS"?0:2;return;
