@@ -46,10 +46,17 @@ jobs:
         with:
           version: '0.8.22'
           enable-cache: false
+      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
+        with:
+          bun-version: '1.2.14'
       - run: uv run --no-project --with playwright==1.56.0 python -m playwright install --with-deps chromium
       - run: |
           uv run --no-project --with playwright==1.56.0 python scripts/smoke_foundry.py --evidence "${{ runner.temp }}/foundry-browser"
           cat "${{ runner.temp }}/foundry-browser/foundry-smoke.json"
+      - name: AF-004 native measured comparison and disposal
+        run: |
+          uv run --no-project --python 3.13 --with-requirements requirements-af002.txt --with playwright==1.56.0 python scripts/smoke_laboratory.py --evidence "${{ runner.temp }}/af004-browser"
+          cat "${{ runner.temp }}/af004-browser/af004-browser.json"
   blender-cli:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

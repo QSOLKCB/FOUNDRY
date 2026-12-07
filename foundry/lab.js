@@ -17,8 +17,8 @@ const scenes=names.map(()=>{
  return scene;
 });
 const wire=new T.MeshBasicMaterial({color:0xa8d7e8,wireframe:true,side:T.DoubleSide});
-const normal=new T.MeshNormalMaterial({side:T.DoubleSide});
-const heatBase=new T.MeshBasicMaterial({color:0x344550,side:T.DoubleSide});
+const normal=new T.MeshNormalMaterial({side:T.DoubleSide,flatShading:true});
+const heatBase=new T.MeshBasicMaterial({color:0x344550,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
 let renderer,slots=[null,null],models=[null,null],combined=null,display=null,measurement=null,capture=null;
 let busy=false,stopped=false,active=0,mode="simultaneous",generation=0,frames=0;
 const status=s=>$("status").textContent=s;
@@ -236,7 +236,7 @@ function download(blob,name){
 $("screenshot").onclick=()=>run(async()=>{
  if(!display)return;
  draw();const report=snapshot(),epoch=generation;
- const out=document.createElement("canvas");out.width=Math.max(960,canvas.width);out.height=canvas.height+132;
+ const out=document.createElement("canvas");out.width=Math.max(960,canvas.width);const silhouetteHeight=measurement?Math.min(384,sil.height):0;out.height=canvas.height+152+(measurement?silhouetteHeight+36:0);
  const ctx=out.getContext("2d");ctx.fillStyle="#10191e";ctx.fillRect(0,0,out.width,out.height);ctx.fillStyle="#e2e9ec";ctx.font="14px monospace";
  ctx.fillText("FOUNDRY AF-004 · LOCAL ONLY · "+report.numericalDisposition+" · visual review NOT RUN",12,19);
  for(let i=0;i<2;i++){
@@ -245,7 +245,11 @@ $("screenshot").onclick=()=>run(async()=>{
  }
  ctx.fillText("Receipt: "+(measurement?.receiptSha256??"NOT RUN"),12,103);
  ctx.fillText("Mode: "+report.view.mode+" · yaw "+report.view.yaw+" · elevation "+report.view.elevation+" · distance "+report.view.distance,12,123);
- ctx.drawImage(canvas,0,132,out.width,canvas.height);
+ ctx.fillText("Exposure "+report.view.exposure+" · budget "+report.view.budget+" · "+report.residency.mode,12,143);
+ ctx.drawImage(canvas,(out.width-canvas.width)/2,152);
+ if(measurement){ctx.fillText("Measured silhouette: "+$("silhouetteStatus").textContent+" · white overlap / blue original / orange candidate",12,canvas.height+176);
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(sil,12,canvas.height+188,silhouetteHeight,silhouetteHeight);}
+
  const png=await new Promise(resolve=>out.toBlob(resolve,"image/png"));
  if(!png||epoch!==generation||stopped)throw Error("Screenshot interrupted");
  capture={sha256:await sha256(await png.arrayBuffer()),bytes:png.size,width:out.width,height:out.height,report};

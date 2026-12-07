@@ -14,7 +14,7 @@ Polygon counts and file sizes are useful budgets, not measures of visual quality
 
 ## Development status
 
-**AF-003 — OPTIMISATION ENGINE, v0.3.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 onwards are roadmap targets. See [status and evidence](docs/AF-003-STATUS.md).
+**AF-004 — MODEL LABORATORY, v0.4.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 onwards are roadmap targets. See [status and evidence](docs/AF-004-STATUS.md).
 
 | Capability | Planned milestone |
 | --- | --- |
@@ -112,6 +112,10 @@ uv run --no-project --python 3.13 --with-requirements requirements-af002.txt \
 The default plan evaluates three Blender targets twice each and selects only candidates satisfying every budget and mandatory numerical preservation check. Eligible does not mean approved. Use the assessment and review-template commands, and explicit promotion only after actual maintainer review. All new output paths are outside the checkout. See [optimisation contract](docs/OPTIMISATION.md) and [AF-003 status](docs/AF-003-STATUS.md).
 
 Public browser laboratory: [FOUNDRY](https://qsolkcb.github.io/FOUNDRY/foundry/). Blender transformations and numerical comparisons remain local CLI capabilities.
+
+## Model Laboratory (AF-004)
+
+Open [the comparison laboratory](https://qsolkcb.github.io/FOUNDRY/foundry/compare.html) after deployment, or serve locally and open `/foundry/compare.html`. The original inspector remains available. Load two local GLBs; generate an AF-002 measurement bundle with `--laboratory --receipt /tmp/foundry-measurements.json`, then import it for exact-pair deviation samples and silhouettes. See [laboratory contract](docs/LABORATORY.md) and [AF-004 status](docs/AF-004-STATUS.md). Human visual review remains separate.
 
 ## Development documents
 
