@@ -6,7 +6,7 @@ import {PREVIEW} from "./glb.js";
 const $=id=>document.getElementById(id),canvas=$("lodView"),scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.0001,100);
 scene.background=new T.Color("#17252e");scene.add(new T.HemisphereLight("#e9f5ff","#59656b",2.5));
 const key=new T.DirectionalLight("#fff1dd",3);key.position.set(3,4,5);scene.add(key);
-let renderer,admitted=null,files=[],model=null,selection=initialSelection(),active=null,busy=false,stopped=false,fallback=false,frame=0,transitions=[],timings=[],display=null,lastRender=null;
+let renderer,admitted=null,files=[],model=null,selection=initialSelection(),active=null,busy=false,stopped=false,fallback=false,frame=0,transitions=[],timings=[],intervals=[],lastFrameAt=null,display=null,lastRender=null;
 const status=s=>$("status").textContent=s;
 function sync(){
  for(const id of ["manifest","files","load","clear"])$(id).disabled=busy||stopped;
@@ -16,7 +16,7 @@ function dispose(){
  if(model){scene.remove(model.group);disposeModel(model.group);model=null;}active=null;
 }
 function clear(){
- dispose();admitted=null;files=[];selection=initialSelection();fallback=false;transitions=[];timings=[];display=null;lastRender=null;
+ dispose();admitted=null;files=[];selection=initialSelection();fallback=false;transitions=[];timings=[];intervals=[];lastFrameAt=null;display=null;lastRender=null;
  canvas.dataset.sha256="";canvas.dataset.level="";canvas.dataset.triangles="0";$("report").textContent="";sync();
 }
 async function bytes(file,limit){
@@ -51,15 +51,15 @@ function render(view,capture=false,shape=null){
  lastRender=row;canvas.dataset.sha256=row.sha256??"";canvas.dataset.level=active===null?"":String(active);canvas.dataset.triangles=String(row.triangles);canvas.dataset.geometries=String(row.geometries);canvas.dataset.textures=String(row.textures);canvas.dataset.frame=String(++frame);
  return {row};
 }
-function stats(){
- if(!timings.length)return null;
- const s=[...timings].sort((a,b)=>a-b);
+function stats(values){
+ if(!values.length)return null;
+ const s=[...values].sort((a,b)=>a-b);
  return {count:s.length,min:s[0],median:s[Math.floor((s.length-1)*.5)],p95:s[Math.ceil(s.length*.95)-1],max:s.at(-1)};
 }
 function snapshot(){
  return {format:"foundry.lod-preview.v1",manifestSha256:admitted.manifestSha256,payloadSha256:admitted.payloadSha256,assessmentSha256:admitted.family.assessmentSha256,sourceSha256:admitted.family.sourceSha256,
   levels:admitted.family.levels,sourceBounds:admitted.family.sourceBounds,selectionProfile:admitted.family.selection,view:readControls(),selection,active,fallback,residency:"single",texturePolicy:admitted.family.texturePolicy,render:lastRender,
-  submissionCpuMs:stats(),transitions,visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN",disposition:"local-preview-only"};
+  submissionCpuMs:stats(timings),frameIntervalMs:stats(intervals),transitions,visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN",disposition:"local-preview-only"};
 }
 function refresh(){if(admitted&&active!==null)$("report").textContent=JSON.stringify(snapshot(),null,2);}
 async function load(){
@@ -108,6 +108,7 @@ function loop(){
     const {row}=render(view);
     if(admitted&&active!==null){
      timings.push(row.submissionCpuMs);if(timings.length>256)timings.shift();
+     const now=performance.now();if(lastFrameAt!==null){intervals.push(now-lastFrameAt);if(intervals.length>256)intervals.shift();}lastFrameAt=now;
      if(!fallback){const next=selectLOD(admitted.family,selection,view.distance,view.ceiling);if(next.level!==active)transition(next.level,view);else selection=next;}
      if(frame%15===0)refresh();
     }

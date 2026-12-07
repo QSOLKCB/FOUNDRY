@@ -22,3 +22,7 @@ execution in the authoring environment; Blender generation and native GPU
 timings NOT RUN. No private asset benchmark or owner visual review.
 Static preview candidate only, no animated LODs or family promotion.
 See [contract](LOD.md).
+
+Additional acceptance gates cover adjacent-only failure, the real Blender
+family generation path, browser manifest/asset rejection and injected
+read-failure fallback. These are added tests, not executed native results.

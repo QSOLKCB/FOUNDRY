@@ -81,8 +81,9 @@ changes any collision volume, physics, hit region or downstream game.
 Each completed switch reads the actual rendered RGB frame before and after
 at the same camera distance, yaw, elevation, lighting, scale and framebuffer
 size. Report RGB MAE and changed pixel fraction, actual triangle and draw
-counts, resident geometry/texture counts, CPU submission distribution
-(last 256 frames) and transition time (last 64 transitions). Readback and
+counts, resident geometry/texture counts, CPU submission and successful-frame
+interval distributions (last 256 frames, including switch delays) and
+transition time (last 64 transitions). Readback and
 canvas sizes are bounded; the timings do not measure native GPU execution
 or actual VRAM. Headless results are scoped to the test renderer. Visual,
 intended-use and redistribution review remain NOT RUN.

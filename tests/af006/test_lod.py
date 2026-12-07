@@ -108,3 +108,21 @@ class LODTests(unittest.TestCase):
         r=lod.evaluate(self.paths[0],out,plan(),self.profile,[bad,self.paths[2]])
         self.assertEqual(r['numericalDisposition'],'FAIL')
         self.assertFalse((out/'manifest.json').exists())
+
+    def test_adjacent_only_error_blocks_individually_eligible_levels(self):
+        import struct
+        shifted=[]
+        for data,z in zip(self.original[1:],(.00075,-.00075)):
+            n=struct.unpack_from('<I',data,12)[0]
+            g=json.loads(data[20:20+n]);g['nodes'][0]['translation']=[0,0,z]
+            raw=data[28+n:];j=json.dumps(g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
+            path=self.folder/f'shift-{z}.glb'
+            path.write_bytes(struct.pack('<III',0x46546c67,2,28+len(j)+len(raw))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(raw),0x004e4942)+raw)
+            shifted.append(path)
+        out=self.folder/'adjacent-only'
+        r=lod.evaluate(self.paths[0],out,plan(),self.profile,shifted)
+        self.assertTrue(e.numerical_pass(r['levels'][1]['original']['equivalence']))
+        self.assertTrue(e.numerical_pass(r['levels'][2]['original']['equivalence']))
+        self.assertEqual(r['levels'][2]['adjacent']['equivalence']['checks']['surfaceP95']['status'],'FAIL')
+        self.assertEqual(r['numericalDisposition'],'FAIL')
+        self.assertFalse((out/'manifest.json').exists())

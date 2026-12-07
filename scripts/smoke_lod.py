@@ -87,19 +87,40 @@ def main():
                 with page.expect_download() as d:page.click('#export')
                 exported=json.loads(Path(d.value.path()).read_text())
                 require(exported['assessmentSha256']==numerical['receiptSha256'] and exported['visualReview']=='NOT RUN','export identity/review')
-                require(exported['submissionCpuMs']['count']>0,'frame distribution')
+                require(exported['submissionCpuMs']['count']>0 and exported['frameIntervalMs']['count']>0,'frame distribution')
                 # Tampered bytes with the expected filename must not be admitted.
-                page.locator('#files').set_input_files([files[0],files[1],{'name':'level-2.glb','mimeType':'model/gltf-binary','buffer':files[2].read_bytes()[:-1]+bytes([files[2].read_bytes()[-1]^1])}])
+                tampered=folder/'tampered'
+                tampered.mkdir()
+                broken=tampered/'level-2.glb'
+                raw=files[2].read_bytes()
+                broken.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+                page.locator('#files').set_input_files([files[0],files[1],broken])
                 page.click('#load')
                 page.wait_for_function("""()=>document.querySelector('#status').textContent.includes('digest mismatch')&&!document.querySelector('#load').disabled""")
                 require(page.locator('#export').is_disabled(),'stale export after rejection')
+                # Inject one read failure only after all local files have passed
+                # preflight. The real UI must restore LOD0 and stop retrying.
+                load();wait_level(0)
+                page.evaluate("""()=>{const original=File.prototype.arrayBuffer;File.prototype.arrayBuffer=function(){if(this.name==='level-1.glb'){File.prototype.arrayBuffer=original;return Promise.reject(Error('injected read failure'));}return original.call(this);};}""")
+                page.locator('#distance').fill('3')
+                page.wait_for_function("""()=>document.querySelector('#status').textContent.includes('LOD0 fallback held')&&!document.querySelector('#export').disabled""")
+                wait_level(0)
+                fallback=report()
+                require(fallback['fallback'] is True and fallback['transitions'][-1]['status']=='FALLBACK','locked source fallback')
+                # An invalid local manifest also clears all stale preview state.
+                bad_manifest=folder/'bad-manifest.json'
+                bad=json.loads((family/'manifest.json').read_text());bad['payload']+=' '
+                bad_manifest.write_text(json.dumps(bad))
+                load(bad_manifest)
+                page.wait_for_function("""()=>document.querySelector('#status').textContent.includes('manifest digest')&&!document.querySelector('#load').disabled""")
+                require(page.locator('#export').is_disabled(),'invalid manifest retained stale export')
                 for i in range(6):
                     load();wait_level(0)
                     page.click('#clear')
                     page.wait_for_function("""()=>{const c=document.querySelector('#lodView');return c.dataset.sha256===''&&Number(c.dataset.geometries)===0&&Number(c.dataset.textures)===0;}""")
                     cycles.append({'cycle':i+1,'geometries':0,'textures':0})
                 require(not errors and not external,f'errors={errors}; external={external}')
-                (args.evidence/'af006-browser.json').write_text(json.dumps({'head':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'tree':subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT,text=True).strip(),'browser':browser.version,'numericalReceipt':numerical['receiptSha256'],'renderPixels':colors,'report':exported,'disposedCycles':cycles,'errors':errors,'external':external,'renderer':'headless Chromium; CPU submission only; native GPU NOT RUN'},indent=2)+'\n')
+                (args.evidence/'af006-browser.json').write_text(json.dumps({'head':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'tree':subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT,text=True).strip(),'browser':browser.version,'numericalReceipt':numerical['receiptSha256'],'renderPixels':colors,'report':exported,'fallback':fallback,'disposedCycles':cycles,'errors':errors,'external':external,'renderer':'headless Chromium; CPU submission only; native GPU NOT RUN'},indent=2)+'\n')
                 (args.evidence/'assessment.json').write_bytes((family/'assessment.json').read_bytes())
             finally:browser.close()
     finally:server.shutdown();server.server_close()
