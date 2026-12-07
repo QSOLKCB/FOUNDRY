@@ -47,11 +47,11 @@
       "sourceSha256": "f88bab85a4a8eb311372f74df78e9c01a1514f397c0fb66684ef8410707280ab",
       "sourceBytes": 12203,
       "destination": "foundry/glb.js",
-      "gitBlobSha1": "81801fbbcba15c7180f274d7a38111ec4774488b",
-      "sha256": "4b0d016e836b37f83d104709bd4da5666f5245fa59542b1596e7bf7a26dbcafd",
-      "bytes": 13793,
+      "gitBlobSha1": "e6de7afc80c2e308e5fb8e7b3442a79efcef678b",
+      "sha256": "1bfaa23470ecda6e2437a41c2f19737c89340ab692d79645d8fe22b105861a3f",
+      "bytes": 14486,
       "licence": "Apache-2.0",
-      "changes": "Generic presets, validated bounded custom budgets; inherited preview/source caps unchanged; reject inconsistent POSITION bounds and strided element indices"
+      "changes": "Generic presets, validated bounded custom budgets; inherited preview/source caps unchanged; reject inconsistent POSITION bounds and strided element indices; bound aggregate bufferView copies and reject primitive-restart indices"
     },
     {
       "source": "foundry/index.html",

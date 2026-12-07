@@ -28,6 +28,10 @@ for obj in meshes:
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     if ratio < 1:
+        # glTF nodes may instance one mesh datablock. Modifier application
+        # must not mutate another instance or fail on multi-user mesh data.
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
         mod = obj.modifiers.new("Foundry collapse", "DECIMATE")
         mod.ratio = ratio
         mod.use_collapse_triangulate = True

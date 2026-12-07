@@ -23,11 +23,11 @@
       "sourceSha256": "373ec517f774d2459c91adafd85021dc34224b90e7fdc876a83f3ec8882c3d4b",
       "sourceBytes": 1968,
       "destination": "scripts/foundry_blender.py",
-      "gitBlobSha1": "0e6077217f70489e1d38c156308aead717599ee0",
-      "sha256": "373ec517f774d2459c91adafd85021dc34224b90e7fdc876a83f3ec8882c3d4b",
-      "bytes": 1968,
+      "gitBlobSha1": "cfebdd6a0d4c66ec07adaee050e5b9722f745bbf",
+      "sha256": "1525a805235521013ac830ec3f7bd67fe314b47425ff2ef582ec7dece8029cda",
+      "bytes": 2189,
       "licence": "Apache-2.0",
-      "changes": "Unchanged Blender conversion backend"
+      "changes": "Unchanged Blender conversion backend; make shared mesh data single-user before decimation"
     },
     {
       "source": "scripts/smoke_foundry.py",

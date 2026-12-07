@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Static, embedded glTF 2.0 subset. Preview admission is not release admission.
-export const PREVIEW=Object.freeze({bytes:48*1024*1024,json:2*1024*1024,triangles:1000000,vertices:1000000,nodes:128,primitives:128,images:8,dimension:4096,pixels:16*1024*1024,texturePixels:16*1024*1024});
+export const PREVIEW=Object.freeze({bytes:48*1024*1024,json:2*1024*1024,bufferViewBytes:48*1024*1024,triangles:1000000,vertices:1000000,nodes:128,primitives:128,images:8,dimension:4096,pixels:16*1024*1024,texturePixels:16*1024*1024});
 // Offline inspection can describe larger sources without decoding them.
 const SOURCE_PIXELS=64*1024*1024;
 export const BUDGETS=Object.freeze(Object.fromEntries(Object.entries({
@@ -61,7 +61,16 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  for(const ext of array(g.extensionsUsed??[],8,"used extensions"))if(!extensions.has(ext)&&ext!=="PTC_onshape_metadata")fail("unsupported extension "+ext);
  const buffers=array(g.buffers,1,"buffers");if(buffers.length!==1||!int(buffers[0].byteLength,1,blen)||blen-buffers[0].byteLength>3)fail("buffer size");
  const views=array(g.bufferViews,256,"views");
- for(const v of views){const o=v.byteOffset??0;if(v.buffer!==0||!int(o,0,blen)||!int(v.byteLength,1,blen-o)||o+v.byteLength>buffers[0].byteLength||v.byteStride!==undefined&&(!int(v.byteStride,4,252)||v.byteStride%4!==0))fail("buffer view bounds");}
+ // r180 copies every distinct bufferView with ArrayBuffer.slice. Count all
+ // declarations, including unused and overlapping views, as a conservative
+ // upper bound on those copies (not a total CPU/GPU memory estimate).
+ let bufferViewBytes=0;
+ for(const v of views){
+  const o=v.byteOffset??0;
+  if(v.buffer!==0||!int(o,0,blen)||!int(v.byteLength,1,blen-o)||o+v.byteLength>buffers[0].byteLength||v.byteStride!==undefined&&(!int(v.byteStride,4,252)||v.byteStride%4!==0))fail("buffer view bounds");
+  bufferViewBytes+=v.byteLength;
+  if(bufferViewBytes>PREVIEW.bufferViewBytes)fail("aggregate buffer view byte budget");
+ }
  const accessors=array(g.accessors,256,"accessors"),components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4},sizes={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4};
  for(const a of accessors){
   const v=index(views,a.bufferView,"accessor view"),width=components[a.type]*sizes[a.componentType],o=a.byteOffset??0,stride=v.byteStride??width;
@@ -92,7 +101,14 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
     // Element buffers are packed: WebGL drawElements has no index stride.
     if(v.byteStride!==undefined)fail("strided index accessor");
     const offset=start+(v.byteOffset??0)+(ix.byteOffset??0),step=sizes[ix.componentType];
-    for(let i=0;i<ix.count;i++){const o=offset+i*step,n=ix.componentType===5121?d.getUint8(o):ix.componentType===5123?d.getUint16(o,true):d.getUint32(o,true);if(n>=pos.count)fail("index out of range");}
+    // glTF reserves the maximum unsigned value of every index component
+    // type; WebGL2 uses it as the fixed primitive-restart sentinel.
+    const restart=step===1?0xff:step===2?0xffff:0xffffffff;
+    for(let i=0;i<ix.count;i++){
+     const o=offset+i*step,n=ix.componentType===5121?d.getUint8(o):ix.componentType===5123?d.getUint16(o,true):d.getUint32(o,true);
+     if(n===restart)fail("primitive restart index");
+     if(n>=pos.count)fail("index out of range");
+    }
    }
    const v=views[pos.bufferView],offset=start+(v.byteOffset??0)+(pos.byteOffset??0),step=v.byteStride??12;
    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -152,7 +168,7 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
   for(const info of [p.baseColorTexture,p.metallicRoughnessTexture,p.metallicRoughnessTexture,m.normalTexture,m.occlusionTexture,m.emissiveTexture,s.specularTexture,s.specularColorTexture])countUse(info);
  }
  const texturePixels=sizesPerTexture.reduce((n,p,i)=>n+p*Math.max(1,uses[i]),0);
- const report={bytes:len,triangles,vertices,primitives,nodes:nodes.length,images,pixels,texturePixels,rgbaBytes:pixels*4,estimatedTextureBytes:Math.ceil(texturePixels*4*4/3),extensions:g.extensionsUsed??[],generator:typeof g.asset.generator==="string"?g.asset.generator.slice(0,128):null};
+ const report={bytes:len,bufferViewBytes,triangles,vertices,primitives,nodes:nodes.length,images,pixels,texturePixels,rgbaBytes:pixels*4,estimatedTextureBytes:Math.ceil(texturePixels*4*4/3),extensions:g.extensionsUsed??[],generator:typeof g.asset.generator==="string"?g.asset.generator.slice(0,128):null};
  const problems=previewIssues(report,maxTextureSize);
  if(!sourceOnly&&problems.length)fail(problems.join(", "));
  return report;
