@@ -121,6 +121,7 @@ overwrite, source deletion or retry of a terminal item.
 ```bash
 uv run --no-project python scripts/catalogue.py run "$CATALOGUE" revenant --max-items 1
 # Ctrl-C or the item cap leaves uncommitted items pending.
+uv run --no-project python scripts/catalogue.py status "$CATALOGUE" revenant
 uv run --no-project python scripts/catalogue.py run "$CATALOGUE" revenant
 uv run --no-project python scripts/catalogue.py audit "$CATALOGUE"
 ```
@@ -155,11 +156,14 @@ uv run --no-project python scripts/catalogue.py export "$CATALOGUE" \
   "$WORK/selected" revenant:000:00 revenant:001:00
 ```
 
-Search by provenance text, identity, category, licence status, role,
+Search by source filename, provenance text, identity, category, licence status, role,
 review status and actual project budget result. Entries are sorted by
 job name, input index and entry ordinal; default limit 100, maximum
 1000; report includes matched count, truncation and corrupt-item issues.
 Review status is NOT REVIEWED or RECORDED PROMOTION (HISTORICAL).
+Every generated trial carries its own trial ID and receipt link. The
+status command reports pending, completed, rejected, failed or corrupt
+items with local diagnostic messages and entry IDs.
 A rejected derivative is visibly rejected, never a qualified candidate.
 A malformed asset or failed worker produces a FAILED item without entries.
 

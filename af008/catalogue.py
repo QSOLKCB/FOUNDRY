@@ -147,11 +147,11 @@ def inspection(store,data,kind,project):
     return report,issues,store.put(canonical(seal(report)))
 
 
-def entry(task,report,issues,inspection_sha,role,source_sha,evidence_sha=None):
+def entry(task,report,issues,inspection_sha,role,source_sha,evidence_sha=None,trial_id=None):
     return {**{k:task[k] for k in ('category','origin','author','licence','licenceStatus')},
             'sha256':report['sha256'],'kind':report['kind'],'role':role,'sourceSha256':source_sha,
             'metrics':report['metrics'],'budgetIssues':issues,'inspectionSha256':inspection_sha,
-            'evidenceSha256':evidence_sha,
+            'evidenceSha256':evidence_sha,'trialId':trial_id,
             'reviewDisposition':'RECORDED PROMOTION (HISTORICAL)' if role=='promoted-record' else 'NOT REVIEWED',
             'scope':'local-only'}
 
@@ -165,6 +165,18 @@ def captured_bytes(store,task,key):
 def pair_ok(eq,a,b):
     body=unseal(eq)
     require(body.get('format')=='foundry.equivalence.v1' and body.get('source',{}).get('sha256')==a and body.get('candidate',{}).get('sha256')==b,'pair receipt identity')
+    required={'bounds','pivot','area','degeneracy','surfaceP95','surfaceMaximum','faceNormals',
+              'authoredNormals','silhouette','material','texture','surfaceColor'}
+    checks=body.get('checks')
+    require(body.get('numericalDisposition') in ('PASS','FAIL','NOT RUN'),'pair disposition')
+    if body['numericalDisposition']=='PASS':
+        # Same mandatory gate as AF-003 numerical_pass, without importing
+        # NumPy/Numba when searching historical metadata.
+        require(type(checks) is dict and set(checks)==required and all(
+            v.get('status')=='PASS' or (k in ('authoredNormals','texture') and
+            v.get('status')=='NOT APPLICABLE' and v.get('reason')) for k,v in checks.items())
+            and type(body.get('admission')) is list and len(body['admission'])==2
+            and all(x.get('status')=='PASS' for x in body['admission']),'mandatory comparison checks')
     return body
 
 
@@ -231,7 +243,7 @@ def process(store,task,project):
             require(not row['eligible'] or not row['budgetIssues'] and eq.get('numericalDisposition')=='PASS','trial gate')
             require(store.put(data)==candidate_sha,'trial storage identity')
             issues=sorted(set(ci+row['budgetIssues']))
-            entries.append(entry(task,cr,issues,cseal,'derived' if row['eligible'] and not issues else 'rejected',source_sha,ev))
+            entries.append(entry(task,cr,issues,cseal,'derived' if row['eligible'] and not issues else 'rejected',source_sha,ev,ident_))
         return ('COMPLETE' if any(x['role']=='derived' for x in entries) else 'REJECTED'),entries,ev
 
 
@@ -240,12 +252,13 @@ def item_path(path,index):
 
 
 def verify_entry(store,e,task,project):
-    keys=('category','origin','author','licence','licenceStatus','sha256','kind','role','sourceSha256','metrics','budgetIssues','inspectionSha256','evidenceSha256','reviewDisposition','scope')
+    keys=('category','origin','author','licence','licenceStatus','sha256','kind','role','sourceSha256','metrics','budgetIssues','inspectionSha256','evidenceSha256','trialId','reviewDisposition','scope')
     require(fields(e,keys) and e['role'] in ROLES and e['scope']=='local-only','entry schema')
     require(all(e[k]==task[k] for k in ('category','origin','author','licence','licenceStatus')) and e['kind']==task['kind'],'entry provenance')
     require(e['sourceSha256']==task['inputs']['source']['sha256'],'entry source identity')
     require(e['reviewDisposition']==('RECORDED PROMOTION (HISTORICAL)' if e['role']=='promoted-record' else 'NOT REVIEWED'),'entry review disposition')
     require(e['role']!='source' or e['sha256']==e['sourceSha256'],'source entry identity')
+    require((type(e['trialId']) is str and re.fullmatch(r't0[1-4]-r0[1-2]',e['trialId'])) if task['operation']=='optimise' and e['role']!='source' else e['trialId'] is None,'entry trial identity')
     data=store.get(e['sha256'])
     ins=unseal(decode(store.get(e['inspectionSha256'],MAX_RECORD)))
     require(ins.get('format')=='foundry.catalogue-inspection.v1' and ins.get('sha256')==e['sha256'] and ins.get('kind')==e['kind'] and ins.get('metrics')==e['metrics'] and e['metrics']['bytes']==len(data),'entry inspection identity')
@@ -272,7 +285,7 @@ def verify_entry(store,e,task,project):
         rows=ev['trials']
     matched=False
     for row in rows:
-        if row.get('candidateSha256')!=e['sha256'] or row.get('metrics')!=e['metrics']:continue
+        if row.get('candidateSha256')!=e['sha256'] or row.get('metrics')!=e['metrics'] or (op=='optimise' and row.get('id')!=e['trialId']):continue
         eq=pair_ok(row['equivalence'],e['sourceSha256'],e['sha256'])
         combined=sorted(set(issues+row['budgetIssues']))
         eligible=row['eligible'] is True and not combined and eq.get('numericalDisposition')=='PASS'
@@ -308,7 +321,7 @@ def validate_result(store,rec,job,task):
             evidence=unseal(decode(store.get(b['evidenceSha256'],MAX_RECORD)))
             require(evidence.get('sourceSha256')==task['inputs']['source']['sha256'],'item evidence source')
             if op=='optimise':
-                require(evidence.get('format')=='foundry.optimisation-sweep.v1' and len([r for r in evidence['trials'] if 'asset' in r])==len(roles),'complete sweep inventory')
+                require(evidence.get('format')=='foundry.optimisation-sweep.v1' and [r['id'] for r in evidence['trials'] if 'asset' in r]==[e['trialId'] for e in b['entries'][1:]],'complete ordered sweep inventory')
     return rec
 
 
@@ -328,7 +341,8 @@ def run_job(store,name,max_items=MAX_ITEMS):
         try:
             status,entries,ev=process(store,task,job['project']);error=None
         except (OSError,ValueError,RuntimeError,KeyError,TypeError,subprocess.SubprocessError) as exc:
-            status,entries,ev,error='FAILED',[],None,type(exc).__name__
+            message=''.join(x if x.isprintable() else ' ' for x in str(exc))
+            status,entries,ev,error='FAILED',[],None,(type(exc).__name__+': '+message)[:512]
         require(job['implementation']==implementation(),'implementation changed during job')
         body={'format':'foundry.catalogue-item.v1','job':name,'jobSha256':job['receiptSha256'],
               'index':task['index'],'status':status,'entries':entries,'evidenceSha256':ev,'error':error}
@@ -355,7 +369,25 @@ def catalogue_entries(store,issues):
             except (OSError,ValueError,KeyError,TypeError,RuntimeError):
                 issues.append({'job':path.name,'index':task['index'],'error':'invalid item receipt'});continue
             for i,e in enumerate(result['entries']):
-                yield {'entryId':f"{path.name}:{task['index']:03d}:{i:02d}",'itemReceiptSha256':result['receiptSha256'],'itemStatus':result['status'],**e}
+                yield {'entryId':f"{path.name}:{task['index']:03d}:{i:02d}",'itemReceiptSha256':result['receiptSha256'],'itemStatus':result['status'],'sourceName':task['inputs']['source']['name'],**e}
+
+
+def job_status(store,name):
+    path,job=load_job(store,name);rows=[]
+    for task in job['items']:
+        row={'index':task['index'],'operation':task['operation'],'inputs':task['inputs'],'captureError':task['captureError']}
+        p=item_path(path,task['index'])
+        if not p.exists() and not p.is_symlink():
+            row.update(status='PENDING',error=None,entryIds=[])
+        else:
+            try:
+                rec=verify_result(store,path,job,task)
+                row.update(status=rec['status'],error=rec['error'],receiptSha256=rec['receiptSha256'],
+                           entryIds=[f"{name}:{task['index']:03d}:{i:02d}" for i in range(len(rec['entries']))])
+            except (OSError,ValueError,KeyError,TypeError,RuntimeError):
+                row.update(status='CORRUPT',error='invalid item receipt',entryIds=[])
+        rows.append(row)
+    return {'job':name,'jobSha256':job['receiptSha256'],'projectSha256':job['projectSha256'],'items':rows}
 
 
 def search(store,*,query='',category=None,licence=None,review=None,role=None,budget=None,limit=100):
@@ -368,7 +400,7 @@ def search(store,*,query='',category=None,licence=None,review=None,role=None,bud
     rows=[];issues=[];matched=0
     require(review in (None,'NOT REVIEWED','RECORDED PROMOTION (HISTORICAL)'),'review status')
     for e in catalogue_entries(store,issues):
-        if query.casefold() not in ' '.join(str(e[k]) for k in ('entryId','origin','author','licence','sha256','sourceSha256')).casefold():continue
+        if query.casefold() not in ' '.join(str(e[k]) for k in ('entryId','sourceName','origin','author','licence','sha256','sourceSha256')).casefold():continue
         if category is not None and e['category']!=category:continue
         if licence is not None and e['licenceStatus']!=licence:continue
         if review is not None and e['reviewDisposition']!=review:continue

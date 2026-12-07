@@ -27,3 +27,18 @@ Native exact-head acceptance pending; local container cannot resolve
 GitHub and has no Bun/Blender. Existing gates are retained. The test
 suite includes injected worker results and must not be treated as actual
 numerical or native Blender fidelity evidence.
+
+## Native storage and process checks
+
+Exact store.py and worker.py blobs were reconstructed in the local
+container and verified with git hash-object against the repository:
+b85ebf54f59990b5e7cb374d0c14ac2c1f17de81 and
+dcea47c1c1951673dff53e092b6b01f57108f877. A native Python harness
+passed 22 assertions: deduplication, exact bytes, sorted jobs, exclusive
+publication, lock exclusion, seal and duplicate-key/nonfinite rejection,
+corrupt object rejection, symlink/FIFO/size rejection, subprocess stdin
+and timeout, including killing a descendant that otherwise wrote a
+marker after timeout. These two modules are unchanged. This is not the
+full committed catalogue suite or actual numerical/Blender execution.
+Additional source review adds per-trial identity, mandatory comparison
+receipt gate checks, filename search and per-item status.

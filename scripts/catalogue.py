@@ -9,7 +9,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from af008.store import Store, read_json, outside, publish, canonical, MAX_ITEMS, require
-from af008.catalogue import default_project, create_job, run_job, search, audit, export_local, validate_task, CATEGORIES, LICENCE, ROLES
+from af008.catalogue import default_project, create_job, run_job, search, audit, export_local, validate_task, job_status, CATEGORIES, LICENCE, ROLES
 
 
 def main():
@@ -21,6 +21,7 @@ def main():
     s=sub.add_parser('create');s.add_argument('catalogue',type=Path);s.add_argument('job');s.add_argument('batch',type=Path);s.add_argument('--profile',type=Path)
     s=sub.add_parser('run');s.add_argument('catalogue',type=Path);s.add_argument('job');s.add_argument('--max-items',type=int,default=MAX_ITEMS)
     s=sub.add_parser('search');s.add_argument('catalogue',type=Path);s.add_argument('--query',default='');s.add_argument('--category',choices=CATEGORIES);s.add_argument('--licence',choices=LICENCE);s.add_argument('--review');s.add_argument('--role',choices=ROLES);s.add_argument('--budget',choices=['PASS','FAIL']);s.add_argument('--limit',type=int,default=100)
+    s=sub.add_parser('status');s.add_argument('catalogue',type=Path);s.add_argument('job')
     s=sub.add_parser('audit');s.add_argument('catalogue',type=Path)
     s=sub.add_parser('export');s.add_argument('catalogue',type=Path);s.add_argument('output',type=Path);s.add_argument('entries',nargs='+');s.add_argument('--scope',choices=['local-only','public'],default='local-only')
     a=p.parse_args()
@@ -41,6 +42,7 @@ def main():
                     result={'job':a.job,'receiptSha256':r['receiptSha256'],'items':len(r['items'])}
                 elif a.command=='run':result=run_job(store,a.job,a.max_items)
                 elif a.command=='search':result=search(store,query=a.query,category=a.category,licence=a.licence,review=a.review,role=a.role,budget=a.budget,limit=a.limit)
+                elif a.command=='status':result=job_status(store,a.job)
                 elif a.command=='audit':result=audit(store)
                 else:
                     r=export_local(store,a.entries,a.output,a.scope)
@@ -49,6 +51,7 @@ def main():
         if a.command=='run' and (result['remaining'] or result['counts']['REJECTED'] or result['counts']['FAILED'] or result['counts']['CORRUPT']):return 2
         if a.command=='audit' and (result['issues'] or result['pending']):return 2
         if a.command=='search' and result['issues']:return 2
+        if a.command=='status' and any(x['status']!='COMPLETE' for x in result['items']):return 2
         return 0
     except KeyboardInterrupt:
         print('AF-008: cancelled; committed items retained, rerun the same job to resume',file=sys.stderr);return 130

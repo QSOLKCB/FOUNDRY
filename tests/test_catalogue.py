@@ -13,7 +13,7 @@ from af008 import catalogue as c, store as s, worker
 
 def task(path, **extra):
     return dict(operation='inspect',kind='static',source=str(path),category='prop',
-                origin='original synthetic fixture',author=None,licence=None,licenceStatus='UNKNOWN',**{}) | extra
+                origin='original synthetic fixture',author=None,licence=None,licenceStatus='UNKNOWN') | extra
 
 
 def spec(*items):
@@ -26,6 +26,14 @@ def inspect(data, kind, timeout):
     m.update(triangles=4,vertices=4,bytes=len(data),primitives=1,bufferViewBytes=12)
     return {'format':'foundry.catalogue-inspection.v1','sha256':s.digest(data),'kind':kind,
             'metrics':m,'pixels':0,'texturePixels':0,'rig':None,'runtime':{'bun':'TEST-DOUBLE'}}
+
+
+def eq(a,b,status='PASS'):
+    # Test-double receipt shape only, not actual numerical evidence.
+    checks={k:{'status':'PASS'} for k in ('bounds','pivot','area','degeneracy','surfaceP95','surfaceMaximum',
+                                        'faceNormals','authoredNormals','silhouette','material','texture','surfaceColor')}
+    return s.seal({'format':'foundry.equivalence.v1','source':{'sha256':a},'candidate':{'sha256':b},
+                   'numericalDisposition':status,'checks':checks,'admission':[{'status':'PASS'},{'status':'PASS'}]})
 
 
 class CatalogueTests(unittest.TestCase):
@@ -51,6 +59,8 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(rows[0]['inspectionSha256'],rows[1]['inspectionSha256'])
         self.assertEqual(c.search(self.store,category='enemy')['entries'],[rows[1]])
         self.assertEqual(c.search(self.store,query='second provenance')['entries'],[rows[1]])
+        self.assertEqual(c.search(self.store,query='b.glb')['entries'],[rows[2]])
+        self.assertEqual([x['status'] for x in c.job_status(self.store,'mixed')['items']],['COMPLETE','FAILED','COMPLETE','FAILED','COMPLETE'])
         self.assertEqual(c.search(self.store,licence='UNKNOWN',budget='PASS',role='source')['matched'],3)
         self.assertEqual(c.audit(self.store)['issues'],[])
         self.assertTrue(self.bad.exists()) # malformed original never deleted
@@ -134,7 +144,7 @@ class CatalogueTests(unittest.TestCase):
         a,b=map(lambda p:s.digest(p.read_bytes()),(self.a,self.b))
         receipt=self.root/'promotion.json'
         body={'format':'foundry.promotion.v1','sourceSha256':a,'candidateSha256':b,
-              'freshEquivalence':s.seal({'format':'foundry.equivalence.v1','source':{'sha256':a},'candidate':{'sha256':b},'numericalDisposition':'PASS'}),
+              'freshEquivalence':eq(a,b),
               'review':{'sourceSha256':a,'candidateSha256':b,'visual':{'status':'PASS'},'intendedUse':{'status':'PASS'}},
               'disposition':'redistribution'}
         receipt.write_bytes(s.canonical(s.seal(body)))
@@ -175,7 +185,7 @@ class CatalogueTests(unittest.TestCase):
             (output/'pending'/'t01-r01.glb').write_bytes(self.b.read_bytes())
             row={'id':'t01-r01','asset':'pending/t01-r01.glb','eligible':True,'candidateSha256':b,
                  'metrics':inspect(self.b.read_bytes(),'static',timeout)['metrics'],'budgetIssues':[],
-                 'equivalence':s.seal({'format':'foundry.equivalence.v1','source':{'sha256':a},'candidate':{'sha256':b},'numericalDisposition':'PASS'})}
+                 'equivalence':eq(a,b)}
             return 0,s.seal({'format':'foundry.optimisation-sweep.v1','sourceSha256':a,'selected':'t01-r01','trials':[row]})
         validate=c.validate_project
         with patch.object(c,'validate_project',side_effect=lambda p,numerical=False:validate(p,False)),patch.object(worker,'numerical',side_effect=[subprocess.TimeoutExpired('test',1),]):
@@ -186,5 +196,19 @@ class CatalogueTests(unittest.TestCase):
             self.create('generated',task(self.a,operation='optimise'))
             self.assertEqual(c.run_job(self.store,'generated')['counts']['COMPLETE'],1)
         e=c.search(self.store,role='derived')['entries'][0]
-        self.assertEqual(e['sha256'],b);self.assertEqual(self.store.get(b),self.b.read_bytes())
+        self.assertEqual(e['sha256'],b);self.assertEqual(e['trialId'],'t01-r01');self.assertEqual(self.store.get(b),self.b.read_bytes())
         self.assertEqual(c.audit(self.store)['issues'],[])
+
+    def test_missing_mandatory_pair_checks_cannot_be_a_successful_entry(self):
+        a,b=map(lambda p:s.digest(p.read_bytes()),(self.a,self.b))
+        malformed=s.seal({'format':'foundry.equivalence.v1','source':{'sha256':a},'candidate':{'sha256':b},'numericalDisposition':'PASS'})
+        def numerical(op,src,candidate,output,plan,profile,timeout):
+            return 0,s.seal({'format':'foundry.optimisation-assessment.v1','sourceSha256':a,
+                'assessment':{'candidateSha256':b,'metrics':inspect(candidate.read_bytes(),'static',timeout)['metrics'],
+                              'budgetIssues':[],'eligible':True,'equivalence':malformed}})
+        validate=c.validate_project
+        with patch.object(c,'validate_project',side_effect=lambda p,numerical=False:validate(p,False)),patch.object(worker,'numerical',side_effect=numerical):
+            self.create('incomplete',task(self.a,operation='compare',candidate=str(self.b)),task(self.a))
+            result=c.run_job(self.store,'incomplete')
+        self.assertEqual(result['counts']['FAILED'],1)
+        self.assertEqual([e['entryId'] for e in c.search(self.store)['entries']],['incomplete:001:00'])
