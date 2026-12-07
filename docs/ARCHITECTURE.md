@@ -53,3 +53,7 @@ The Python orchestration layer invokes the existing Blender worker on isolated s
 ## AF-004 Model Laboratory
 
 The comparison page uses one pinned renderer, two panes with one camera and common raw-union display transform, bounded aggregate admission or one-resident switching, and AF-002 observations exported directly from the numerical query and raster. Local bundle integrity and exact selected identity are checked before overlays; no browser-generated numerical qualification or approval. See [laboratory contract](LABORATORY.md).
+
+## AF-005 The Armature
+
+An independent versioned skeletal admission path projects the exact geometry into unchanged static admission, validates a bounded rigid hierarchy, inverse binds, influences and clips, then uses a renderer-independent CPU pose evaluator for comparison and browser playback. Explicit native authoring and local GLB roundtrip; one resident model, no animation promotion or consumer authority change. See [contract](ARMATURE.md).
