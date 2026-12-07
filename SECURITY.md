@@ -11,3 +11,7 @@ For sensitive findings, use GitHub's private vulnerability reporting if enabled 
 Provide the exact affected commit or release, environment, bounded minimal reproduction, expected versus actual result, observed impact and any proposed remediation. Prefer a synthetic fixture rather than a private model. Report suspected resource exhaustion, failed cleanup, path traversal, unsafe subprocess invocation, missing approval enforcement or unintended network requests. Do not claim an affected version is safe merely because it passed unrelated tests.
 
 Supported version and vulnerability handling commitments will be established before the first qualified release.
+
+## AF-009 trust candidate
+
+See [Trust contract](docs/TRUST.md) for adversarial regressions, exact-tree package and evidence verification, supported environments and limitations. The loopback server opens allowlisted regular files through no-follow directory descriptors; catalogue worker stdout is bounded during execution. These controls are not a hostile-filesystem, OS or Blender sandbox. Trust receipts are integrity records, not authenticated attestations or release approval. Full native acceptance and maintainer security review remain required.

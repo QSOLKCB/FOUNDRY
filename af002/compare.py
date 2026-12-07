@@ -11,7 +11,7 @@ import llvmlite
 from .geometry import BVH, surface, sample, stats, silhouettes, AREA_EPS
 from .assets import appearance, sample_color, texture_metric
 
-ALGORITHM = 'foundry.af002.bvh.v1'
+ALGORITHM = 'foundry.af002.bvh.v2'
 VIEWS = [[i,0] for i in range(0,360,45)]+[[45,30],[135,30],[225,-20],[315,-20]]
 LIMITS = {'surfaceP95M':.001, 'surfaceMaximumM':.005, 'boundsM':.005,
           'pivotM':.005, 'areaRelative':.01, 'degenerateFraction':.001,

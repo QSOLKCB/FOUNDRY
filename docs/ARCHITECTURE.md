@@ -69,3 +69,7 @@ Versioned portable package manifests bind exact resource digests, native descrip
 ## AF-008 Asset Workshop
 
 A private append-only content-addressed object store and sealed job/item records provide deterministic catalogue views without a mutable database. One lock and one bounded worker at a time; immutable captured inputs, resumable pending items, explicit historical promotion references and local selected exports. No catalogue server routes or public export. See [contract](WORKSHOP.md).
+
+## AF-009 Trust
+
+Bounded stored-transform and attribute admission, descriptor-based public serving and local reads, capped worker output, deterministic exact-tree public package, SHA-256 source/evidence inventories and measured opt-in endurance. All evidence remains scoped; no native GPU timing or release approval inferred. See [contract](TRUST.md).

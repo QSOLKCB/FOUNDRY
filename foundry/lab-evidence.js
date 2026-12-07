@@ -49,7 +49,7 @@ export async function admitMeasurements(buffer,identities){
  require(typeof p?.receiptText==="string"&&hash(p.receiptSha256),"receipt format");
  require(await sha256(encoder.encode(p.receiptText))===p.receiptSha256,"receipt digest mismatch");
  const receipt=JSON.parse(p.receiptText),profile=receipt.profile,frame=receipt.commonFrame;
- require(receipt.format==="foundry.equivalence.v1"&&receipt.algorithm==="foundry.af002.bvh.v1"&&hash(receipt.profileSha256),"unsupported receipt");
+ require(receipt.format==="foundry.equivalence.v1"&&receipt.algorithm==="foundry.af002.bvh.v2"&&hash(receipt.profileSha256),"unsupported receipt");
  require(Array.isArray(identities)&&identities.length===2,"selected pair required");
  for(const [i,asset] of [receipt.source,receipt.candidate].entries()){
   const selected=identities[i];

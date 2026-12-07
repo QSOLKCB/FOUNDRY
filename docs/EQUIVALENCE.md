@@ -53,3 +53,7 @@ uv run --no-project --python 3.13 --with-requirements requirements-af002.txt \
 ```
 
 Public tests use original analytic/synthetic fixtures and an independent projection/segment distance oracle. Native CLI test requires installed Bun; no private benchmark required by CI. See [status](AF-002-STATUS.md) and [benchmark receipt](evidence/AF-BENCH-001-af002.json).
+
+## AF-009 algorithm revision
+
+`foundry.af002.bvh.v2` retains the numerical query algorithm and thresholds but changes static transform admission/evaluation: only Float32-rounding-sized quaternion magnitude error is allowed and stored coefficients are used directly, rather than normalized away. Earlier v1 receipts are historical; regenerate numerical evidence and AF-004 measurement bundles. No automatic carry-forward of qualification.

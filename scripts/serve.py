@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED = frozenset({
-    "index.html",
+    "index.html", "LICENSE",
     "foundry/index.html", "foundry/style.css", "foundry/app.js",
     "foundry/compare.html", "foundry/lab.css", "foundry/lab.js",
     "foundry/lab-budget.js", "foundry/lab-evidence.js",
