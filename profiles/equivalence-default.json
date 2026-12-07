@@ -1,0 +1,74 @@
+{
+  "format": "foundry.equivalence-profile.v1",
+  "frame": {
+    "mode": "native",
+    "targetHeightM": null
+  },
+  "seed": 19017,
+  "samples": 8192,
+  "resolution": 512,
+  "views": [
+    [
+      0,
+      0
+    ],
+    [
+      45,
+      0
+    ],
+    [
+      90,
+      0
+    ],
+    [
+      135,
+      0
+    ],
+    [
+      180,
+      0
+    ],
+    [
+      225,
+      0
+    ],
+    [
+      270,
+      0
+    ],
+    [
+      315,
+      0
+    ],
+    [
+      45,
+      30
+    ],
+    [
+      135,
+      30
+    ],
+    [
+      225,
+      -20
+    ],
+    [
+      315,
+      -20
+    ]
+  ],
+  "thresholds": {
+    "surfaceP95M": 0.001,
+    "surfaceMaximumM": 0.005,
+    "boundsM": 0.005,
+    "pivotM": 0.005,
+    "areaRelative": 0.01,
+    "degenerateFraction": 0.001,
+    "faceNormalP95Deg": 20.0,
+    "authoredNormalP95Deg": 20.0,
+    "silhouetteMinIoU": 0.98,
+    "textureMae": 0.02,
+    "surfaceColorMae": 0.03
+  },
+  "envelopes": []
+}

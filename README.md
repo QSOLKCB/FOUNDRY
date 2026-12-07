@@ -14,7 +14,7 @@ Polygon counts and file sizes are useful budgets, not measures of visual quality
 
 ## Development status
 
-**AF-001 — FOUNDATION, v0.1.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 onwards are roadmap targets. See [status and evidence](docs/AF-001-STATUS.md).
+**AF-002 — EQUIVALENCE ENGINE, v0.2.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds a local numerical comparison CLI; AF-003 onwards are roadmap targets. See [status and evidence](docs/AF-001-STATUS.md).
 
 | Capability | Planned milestone |
 | --- | --- |
@@ -88,7 +88,19 @@ bun scripts/asset_foundry.js optimise \
     ~/Downloads/models/revenant-candidate.glb detailed
 ```
 
-The example assumes the source exists at that local path; use your own path. Optimisation emits a new `.pending.glb` and matching JSON receipt, never the final output. Originals and candidates should remain outside the public checkout. A custom budget JSON file can replace the preset argument (for example `{"triangles":12000,"dimension":1024,"images":2,"bytes":4194304}`). See [usage and qualification](docs/USAGE.md). No third-party asset is bundled. No numerical equivalence or promotion mechanism is implemented yet.
+The example assumes the source exists at that local path; use your own path. Optimisation emits a new `.pending.glb` and matching JSON receipt, never the final output. Originals and candidates should remain outside the public checkout. A custom budget JSON file can replace the preset argument (for example `{"triangles":12000,"dimension":1024,"images":2,"bytes":4194304}`). See [usage and qualification](docs/USAGE.md). No third-party asset is bundled. Numerical comparison is available in AF-002. Promotion remains deferred to AF-003.
+
+## Equivalence Engine (AF-002)
+
+Compare two exact local GLB identities with a declared common frame, deterministic surface samples, BVH nearest-triangle distances, silhouette IoU, material/UV colour fidelity and advisory regions:
+
+```sh
+uv run --no-project --python 3.13 --with-requirements requirements-af002.txt \
+  python scripts/equivalence.py SOURCE.glb CANDIDATE.glb \
+  --receipt /tmp/foundry-equivalence.json
+```
+
+Bun provides the shared inspector; Python runs the pinned numerical backend. Blender is not required for comparison. Use the explicit Revenant profile and --revenant to reproduce the benchmark with the exact private binaries. Read [numerical contract](docs/EQUIVALENCE.md) and [AF-002 evidence](docs/AF-002-STATUS.md). Numerical checks do not constitute visual acceptance or redistribution approval.
 
 ## Development documents
 

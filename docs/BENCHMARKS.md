@@ -29,3 +29,7 @@ AF-002 accepts local source and candidate paths, verifies both digests before me
 ## Original public fixtures
 
 AF-001 will import the original tetrahedron fixture and its mutation tests with provenance. AF-002 will add analytic fixtures (identical surfaces, translated/scaled triangles, missing geometry, degeneracy, UV changes and reversed normals). Expected results must be derived independently from the algorithm under test. Any new public model must be original or explicitly redistribution-cleared. Fixtures and numerical acceptance thresholds are not implemented by this docs PR.
+
+## AF-002 reproduction
+
+The actual numerical engine reproduced AF-BENCH-001 in the common source-height frame, twice with byte-identical sealed receipts. See [AF-002 status](AF-002-STATUS.md) and [full metadata-only receipt](evidence/AF-BENCH-001-af002.json). The original historical observation is preserved; new metrics use declared distinct sampling, fitting and colour conventions. Native Python numerical execution and Node test-adapter admission ran locally; native Bun remains NOT RUN. Eleven numeric checks PASS; authored-normal check NOT RUN, overall NOT RUN. No source or derived asset redistributed, no promotion.

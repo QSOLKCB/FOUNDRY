@@ -41,3 +41,7 @@ AF-002 defines deterministic samples, common coordinate frames, triangle-distanc
 ## Offline and publication boundary
 
 Keep private files outside the repository. The local loopback server uses an explicit file allowlist, rejects private paths and symlinks, and does not expose directory listings. Browser file selection must not upload assets. Public release packaging is an explicit allowlist, not a recursive copy of a working directory; exclude ignored local data, evidence not approved for release and unfinished candidates. Downstream projects consume qualified, versioned manifests, not live mutable Foundry state.
+
+## AF-002 numerical backend
+
+The local CLI passes immutable bytes to the existing AF-001 inspector on stdin, verifies SHA-256 and decodes only admitted static data with NumPy. Numba/llvmlite accelerate deterministic BVH nearest-triangle and orthographic raster kernels; Pillow handles bounded base-colour decoding. The renderer is not imported by numerical code. Versioned profile and sealed receipt record common frame, work, per-check outcomes and actual implementation identities. See [equivalence contract](EQUIVALENCE.md). Unsupported mandatory data does not pass. No promotion or consumer ownership change.
