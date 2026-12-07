@@ -1,0 +1,18 @@
+# Private source, candidate and evidence directories
+/foundry-local/
+/private-assets/
+/local-evidence/
+/out/
+/dist/
+*.glb
+*.gltf
+*.blend
+*.blend1
+*.pending.glb.json
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+.env
+.env.*
+!.env.example

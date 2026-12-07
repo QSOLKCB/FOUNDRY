@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title description">
+<title id="title">FOUNDRY — QSOL-IMC</title>
+<desc id="description">Industrial graphite and copper banner with a dense triangulated mesh transitioning to a simplified polygonal form. Offline-first visual asset engineering. Optimise. Preserve. Verify.</desc>
+<defs>
+  <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0a1015"/><stop offset="1" stop-color="#1b2932"/></linearGradient>
+  <linearGradient id="metal" x2="1" y2="1"><stop stop-color="#ffcf8b"/><stop offset="1" stop-color="#aa6938"/></linearGradient>
+  <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#63818e" stroke-opacity=".13"/></pattern>
+  <clipPath id="facets"><path d="M907 52L1061 32L1160 109L1121 245L982 280L885 185Z"/></clipPath>
+</defs>
+<rect width="1200" height="320" rx="12" fill="url(#bg)"/>
+<rect x="12" y="12" width="1176" height="296" rx="5" fill="url(#grid)" stroke="#425460"/>
+<path d="M12 58V12H112M1088 308H1188V262" fill="none" stroke="#c88b51" stroke-width="3"/>
+<path d="M42 278H840M42 47H815" stroke="#52636c"/>
+<text x="44" y="35" fill="#d5a26b" font-family="monospace" font-size="14" letter-spacing="3">QSOL-IMC  /  VISUAL ASSET ENGINEERING</text>
+<g transform="translate(42 72)">
+  <path d="M0 18L18 0H48L66 18V66L48 84H18L0 66Z" fill="none" stroke="url(#metal)" stroke-width="3"/>
+  <path d="M14 24H52L33 43L52 62H14Z" fill="#b87b43" fill-opacity=".22" stroke="#e9b576" stroke-width="2"/>
+  <path d="M33 11V73M7 43H59" stroke="#edb979" stroke-opacity=".45"/>
+</g>
+<text x="130" y="154" font-family="Arial, Helvetica, sans-serif" font-size="88" font-weight="900" letter-spacing="5" fill="#f0f3f2">FOUNDRY</text>
+<path d="M132 174H746" stroke="url(#metal)" stroke-width="3"/>
+<text x="44" y="214" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="600" fill="#c1d0d6">Offline-first 3D asset inspection, optimisation &amp; equivalence</text>
+<text x="44" y="252" font-family="monospace" font-size="17" letter-spacing="3" fill="#e7b27c">OPTIMISE  /  PRESERVE  /  VERIFY</text>
+<g transform="translate(0 0)">
+  <path d="M907 52L1061 32L1160 109L1121 245L982 280L885 185Z" fill="#283b45" stroke="#d7a56d" stroke-width="2"/>
+  <g clip-path="url(#facets)" fill="none" stroke="#b6cbd2" stroke-width=".75" stroke-opacity=".48"><path d="M873 51l41 0M873 51l20.5 35M914 51l41 0M914 51l20.5 35M914 51l-20.5 35M955 51l41 0M955 51l20.5 35M955 51l-20.5 35M996 51l41 0M996 51l20.5 35M996 51l-20.5 35M1037 51l41 0M1037 51l20.5 35M1037 51l-20.5 35M1078 51l41 0M1078 51l20.5 35M1078 51l-20.5 35M1119 51l20.5 35M1119 51l-20.5 35M893.5 86l41 0M893.5 86l-20.5 35M934.5 86l41 0M934.5 86l-20.5 35M934.5 86l20.5 35M975.5 86l41 0M975.5 86l-20.5 35M975.5 86l20.5 35M1016.5 86l41 0M1016.5 86l-20.5 35M1016.5 86l20.5 35M1057.5 86l41 0M1057.5 86l-20.5 35M1057.5 86l20.5 35M1098.5 86l41 0M1098.5 86l-20.5 35M1098.5 86l20.5 35M1139.5 86l-20.5 35M1139.5 86l20.5 35M873 121l41 0M873 121l20.5 35M914 121l41 0M914 121l20.5 35M914 121l-20.5 35M955 121l41 0M955 121l20.5 35M955 121l-20.5 35M996 121l41 0M996 121l20.5 35M996 121l-20.5 35M1037 121l41 0M1037 121l20.5 35M1037 121l-20.5 35M1078 121l41 0M1078 121l20.5 35M1078 121l-20.5 35M1119 121l20.5 35M1119 121l-20.5 35M893.5 156l41 0M893.5 156l-20.5 35M934.5 156l41 0M934.5 156l-20.5 35M934.5 156l20.5 35M975.5 156l41 0M975.5 156l-20.5 35M975.5 156l20.5 35M1016.5 156l41 0M1016.5 156l-20.5 35M1016.5 156l20.5 35M1057.5 156l41 0M1057.5 156l-20.5 35M1057.5 156l20.5 35M1098.5 156l41 0M1098.5 156l-20.5 35M1098.5 156l20.5 35M1139.5 156l-20.5 35M1139.5 156l20.5 35M873 191l41 0M873 191l20.5 35M914 191l41 0M914 191l20.5 35M914 191l-20.5 35M955 191l41 0M955 191l20.5 35M955 191l-20.5 35M996 191l41 0M996 191l20.5 35M996 191l-20.5 35M1037 191l41 0M1037 191l20.5 35M1037 191l-20.5 35M1078 191l41 0M1078 191l20.5 35M1078 191l-20.5 35M1119 191l20.5 35M1119 191l-20.5 35M893.5 226l41 0M934.5 226l41 0M975.5 226l41 0M1016.5 226l41 0M1057.5 226l41 0M1098.5 226l41 0"/></g>
+  <path d="M907 52L1014 107L1061 32L1160 109L1014 107L1121 245L982 280L1014 107L885 185L907 52M885 185L982 280" fill="none" stroke="#e5b17c" stroke-width="2.2"/>
+  <path d="M1014 107L1160 109L1121 245Z" fill="#d29b62" fill-opacity=".21" stroke="#e5b17c"/>
+  <g fill="#ffcd91"><circle cx="907" cy="52" r="4"/><circle cx="1061" cy="32" r="4"/><circle cx="1160" cy="109" r="4"/><circle cx="1121" cy="245" r="4"/><circle cx="982" cy="280" r="4"/><circle cx="885" cy="185" r="4"/><circle cx="1014" cy="107" r="5"/></g>
+</g>
+<text x="44" y="296" fill="#9fb1bb" font-family="monospace" font-size="11" letter-spacing="2">LOCAL PROCESSING  //  HASH-BOUND EVIDENCE  //  ENGINE-INDEPENDENT</text>
+</svg>
