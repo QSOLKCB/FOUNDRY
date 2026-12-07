@@ -30,3 +30,18 @@ admission correctly rejected malformed translation earlier. Assertion
 corrected. Additional tests cover texture metadata, LOD receipt linkage
 and cleanup failure. Native Bun, browser, full package CLI/bundle
 and GPU execution require exact-head validation.
+
+## Executed isolated verification
+
+At 5034f14c7500a52c6b870f667480ac9b2fcd6220, all 12 committed SDK regression
+groups passed (75 assertions) using isolated V8 with module, UTF-8,
+SHA-256/WebCrypto and assertion adapters. The SHA-256 adapter passed the
+known "abc" vector. SDK Three adapter, example and CLI source compiled
+with module imports removed. Actual pinned r180 core, GLTFLoader and
+BufferGeometryUtils executed via module/environment adapters: loaded
+a translated tetrahedron with native bounds unchanged; loaded a
+two-joint rig, set the midpoint pose, and observed exact Float32
+vertex parity with AF-005 samplePose. Each adapter detached its root
+and disposed its geometry/material exactly once after repeated disposal.
+No WebGL or image decoding in this isolated execution. Native Bun,
+Python bundle, package CLI and browser smoke remain to be run.
