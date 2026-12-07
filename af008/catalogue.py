@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 """Append-only catalogue and restartable, single-worker project jobs."""
-import copy
 import json
 from pathlib import Path
 import re
@@ -105,7 +104,7 @@ def create_job(store, name, spec, project):
                 total+=len(data)
                 row['inputs'][key]={'sha256':store.put(data),'bytes':len(data),'name':Path(t[key]).name}
         except (OSError,ValueError) as error:
-            row['captureError']=type(error).__name__
+            row['captureError']='IO_ERROR' if isinstance(error,OSError) else 'INVALID_INPUT'
         captured.append(row)
     return publish_record(path/'job.json',{'format':'foundry.catalogue-job.v1','job':name,
         'project':project,'projectSha256':digest(canonical(project)),'implementation':implementation(),
@@ -128,7 +127,7 @@ def load_job(store,name):
             if k=='source' or k=='candidate' and t['operation'] in ('compare','register-promotion') or k=='promotionReceipt' and t['operation']=='register-promotion':original[k]='placeholder'
         validate_task(original)
         expected=set(original)&{'source','candidate','promotionReceipt'}
-        require(set(t['inputs'])<=expected and (t['captureError'] in ('OSError','FileNotFoundError','PermissionError','IsADirectoryError','ValueError') or t['captureError'] is None and set(t['inputs'])==expected),'capture status')
+        require(set(t['inputs'])<=expected and (t['captureError'] in ('IO_ERROR','INVALID_INPUT') or t['captureError'] is None and set(t['inputs'])==expected),'capture status')
         for k,x in t['inputs'].items():
             require(fields(x,('sha256','bytes','name')) and type(x['bytes']) is int and 0<x['bytes']<=(MAX_RECORD if k=='promotionReceipt' else MAX_ASSET) and string(x['name'],4096),'captured input')
             ident(x['sha256']);total+=x['bytes']
@@ -240,7 +239,7 @@ def item_path(path,index):
     return path/f'item-{index:03d}.json'
 
 
-def verify_entry(store,e,task):
+def verify_entry(store,e,task,project):
     keys=('category','origin','author','licence','licenceStatus','sha256','kind','role','sourceSha256','metrics','budgetIssues','inspectionSha256','evidenceSha256','reviewDisposition','scope')
     require(fields(e,keys) and e['role'] in ROLES and e['scope']=='local-only','entry schema')
     require(all(e[k]==task[k] for k in ('category','origin','author','licence','licenceStatus')) and e['kind']==task['kind'],'entry provenance')
@@ -250,8 +249,35 @@ def verify_entry(store,e,task):
     data=store.get(e['sha256'])
     ins=unseal(decode(store.get(e['inspectionSha256'],MAX_RECORD)))
     require(ins.get('format')=='foundry.catalogue-inspection.v1' and ins.get('sha256')==e['sha256'] and ins.get('kind')==e['kind'] and ins.get('metrics')==e['metrics'] and e['metrics']['bytes']==len(data),'entry inspection identity')
-    if e['evidenceSha256'] is not None:unseal(decode(store.get(e['evidenceSha256'],MAX_RECORD)))
+    require(fields(e['metrics'],METRICS) and all(type(v) is int and v>=0 for v in e['metrics'].values()),'entry metrics')
+    issues=[k for k in METRICS if e['metrics'][k]>project['optimisation']['budget'][k]]
+    if ins['pixels']>16*MIB or ins['texturePixels']>16*MIB:issues.append('preview pixel budget')
     require((e['role']=='source')==(e['evidenceSha256'] is None),'entry evidence')
+    if e['role']=='source':
+        require(e['budgetIssues']==issues,'source budget identity')
+        return
+    ev=unseal(decode(store.get(e['evidenceSha256'],MAX_RECORD)))
+    require(ev.get('sourceSha256')==e['sourceSha256'],'entry evidence source')
+    op=task['operation']
+    if op=='register-promotion':
+        require(e['role']=='promoted-record' and ev.get('format')=='foundry.promotion.v1' and ev.get('candidateSha256')==e['sha256']==task['inputs']['candidate']['sha256'] and e['budgetIssues']==issues,'promotion record linkage')
+        pair_ok(ev['freshEquivalence'],e['sourceSha256'],e['sha256'])
+        return
+    require(e['role'] in ('derived','rejected'),'numerical entry role')
+    if op=='compare':
+        require(ev.get('format')=='foundry.optimisation-assessment.v1' and e['sha256']==task['inputs']['candidate']['sha256'],'comparison record linkage')
+        rows=[ev['assessment']]
+    else:
+        require(op=='optimise' and ev.get('format')=='foundry.optimisation-sweep.v1','sweep record linkage')
+        rows=ev['trials']
+    matched=False
+    for row in rows:
+        if row.get('candidateSha256')!=e['sha256'] or row.get('metrics')!=e['metrics']:continue
+        eq=pair_ok(row['equivalence'],e['sourceSha256'],e['sha256'])
+        combined=sorted(set(issues+row['budgetIssues']))
+        eligible=row['eligible'] is True and not combined and eq.get('numericalDisposition')=='PASS'
+        if e['role']==('derived' if eligible else 'rejected') and e['budgetIssues']==combined:matched=True
+    require(matched,'entry numerical receipt linkage')
 
 
 def verify_result(store,path,job,task):
@@ -263,8 +289,15 @@ def verify_result(store,path,job,task):
     else:
         require(b['error'] is None and b['entries'] and b['entries'][0]['role']=='source','completed item evidence')
         require((b['evidenceSha256'] is None)==(task['operation']=='inspect'),'item evidence')
+        require(sum(e['role']=='source' for e in b['entries'])==1,'one source entry')
+        roles=[e['role'] for e in b['entries'][1:]]
+        op=task['operation']
+        require((op=='inspect' and not roles and b['status']=='COMPLETE') or
+                (op=='register-promotion' and roles==['promoted-record'] and b['status']=='COMPLETE') or
+                (op=='compare' and len(roles)==1 and roles[0] in ('derived','rejected') and (b['status']=='COMPLETE')==('derived' in roles)) or
+                (op=='optimise' and all(x in ('derived','rejected') for x in roles) and (b['status']=='COMPLETE')==('derived' in roles)), 'item role/disposition')
         for e in b['entries']:
-            verify_entry(store,e,task)
+            verify_entry(store,e,task,job['project'])
             require(e['evidenceSha256'] is None or e['evidenceSha256']==b['evidenceSha256'],'item evidence linkage')
         if b['evidenceSha256'] is not None:unseal(decode(store.get(b['evidenceSha256'],MAX_RECORD)))
     return rec
@@ -274,11 +307,13 @@ def run_job(store,name,max_items=MAX_ITEMS):
     require(type(max_items) is int and 1<=max_items<=MAX_ITEMS,'run item limit')
     path,job=load_job(store,name)
     require(job['implementation']==implementation(),'job implementation changed; create a new job')
-    completed=0;remaining=0;counts={'COMPLETE':0,'REJECTED':0,'FAILED':0}
+    completed=0;remaining=0;counts={'COMPLETE':0,'REJECTED':0,'FAILED':0,'CORRUPT':0}
     for task in job['items']:
         p=item_path(path,task['index'])
         if p.exists() or p.is_symlink():
-            r=verify_result(store,path,job,task);counts[r['status']]+=1;continue
+            try:r=verify_result(store,path,job,task);counts[r['status']]+=1
+            except (OSError,ValueError,KeyError,TypeError,RuntimeError):counts['CORRUPT']+=1
+            continue
         if completed>=max_items:
             remaining+=1;continue
         try:
@@ -292,16 +327,20 @@ def run_job(store,name,max_items=MAX_ITEMS):
     return {'job':name,'jobSha256':job['receiptSha256'],'counts':counts,'remaining':remaining,'processedThisRun':completed}
 
 
-def catalogue_entries(store):
+def catalogue_entries(store,issues):
     for path in store.job_dirs():
-        # Incomplete or corrupt job metadata is never silently ignored.
-        path,job=load_job(store,path.name)
+        # Report corruption explicitly, but retain unrelated completed work.
+        try:path,job=load_job(store,path.name)
+        except (OSError,ValueError,KeyError,TypeError,RuntimeError):
+            issues.append({'job':path.name,'error':'invalid or incomplete job'});continue
         for task in job['items']:
             p=item_path(path,task['index'])
             if not p.exists() and not p.is_symlink():continue
-            result=verify_result(store,path,job,task)
+            try:result=verify_result(store,path,job,task)
+            except (OSError,ValueError,KeyError,TypeError,RuntimeError):
+                issues.append({'job':path.name,'index':task['index'],'error':'invalid item receipt'});continue
             for i,e in enumerate(result['entries']):
-                yield {'entryId':f"{path.name}:{task['index']:03d}:{i:02d}",'itemReceiptSha256':result['receiptSha256'],**e}
+                yield {'entryId':f"{path.name}:{task['index']:03d}:{i:02d}",'itemReceiptSha256':result['receiptSha256'],'itemStatus':result['status'],**e}
 
 
 def search(store,*,query='',category=None,licence=None,review=None,role=None,budget=None,limit=100):
@@ -311,16 +350,18 @@ def search(store,*,query='',category=None,licence=None,review=None,role=None,bud
     require(licence is None or licence in LICENCE,'licence')
     require(role is None or role in ROLES,'role')
     require(budget in (None,'PASS','FAIL'),'budget status')
-    rows=[]
-    for e in catalogue_entries(store):
+    rows=[];issues=[];matched=0
+    require(review in (None,'NOT REVIEWED','RECORDED PROMOTION (HISTORICAL)'),'review status')
+    for e in catalogue_entries(store,issues):
         if query.casefold() not in ' '.join(str(e[k]) for k in ('entryId','origin','author','licence','sha256','sourceSha256')).casefold():continue
         if category is not None and e['category']!=category:continue
         if licence is not None and e['licenceStatus']!=licence:continue
         if review is not None and e['reviewDisposition']!=review:continue
         if role is not None and e['role']!=role:continue
         if budget is not None and ('FAIL' if e['budgetIssues'] else 'PASS')!=budget:continue
+        matched+=1
         if len(rows)<limit:rows.append(e)
-    return rows
+    return {'entries':rows,'matched':matched,'truncated':matched>len(rows),'issues':issues}
 
 
 def audit(store):
@@ -342,8 +383,8 @@ def audit(store):
                     for e in rec['entries']:
                         referenced.update(e[k] for k in ('sha256','inspectionSha256','evidenceSha256') if e[k] is not None)
                     if rec['evidenceSha256']:referenced.add(rec['evidenceSha256'])
-                except (OSError,ValueError,KeyError,TypeError):issues.append({'job':path.name,'index':task['index'],'error':'invalid item receipt'})
-        except (OSError,ValueError,KeyError,TypeError):issues.append({'job':path.name,'error':'invalid or incomplete job'})
+                except (OSError,ValueError,KeyError,TypeError,RuntimeError):issues.append({'job':path.name,'index':task['index'],'error':'invalid item receipt'})
+        except (OSError,ValueError,KeyError,TypeError,RuntimeError):issues.append({'job':path.name,'error':'invalid or incomplete job'})
     for name in sorted(inventory):
         if name.startswith('.stage-'):issues.append({'object':name,'error':'interrupted staging file'});continue
         try:store.get(name)
@@ -356,15 +397,19 @@ def audit(store):
 def export_local(store,ids,output,scope='local-only'):
     require(scope=='local-only','public export disabled; catalogue cannot grant approval')
     require(type(ids) is list and 1<=len(ids)<=MAX_ITEMS and all(type(x) is str and ID.fullmatch(x) for x in ids) and len(set(ids))==len(ids),'export selection')
-    wanted=set(ids);rows=[e for e in catalogue_entries(store) if e['entryId'] in wanted]
-    require(len(rows)==len(ids),'missing catalogue entry')
-    unique={}
+    wanted=set(ids);issues=[];rows=[e for e in catalogue_entries(store,issues) if e['entryId'] in wanted]
+    require(len(rows)==len(ids),'missing or corrupt catalogue entry')
+    unique={};records={}
     for e in rows:
         for k in ('sha256','inspectionSha256','evidenceSha256'):
             if e[k] is not None:unique[e[k]]=store.object_path(e[k]).stat().st_size
+        name,index,_=e['entryId'].split(':');path=store.job(name)
+        for field,p in [('itemRecordObjectSha256',item_path(path,int(index))),('jobRecordObjectSha256',path/'job.json')]:
+            raw=read(p,MAX_RECORD);sha=digest(raw);records[sha]=raw;unique[sha]=len(raw);e[field]=sha
     require(sum(unique.values())<=MAX_CAPTURE,'export byte budget')
-    out=outside(output);out.mkdir(mode=0o700,exist_ok=False);(out/'objects').mkdir(mode=0o700)
-    for sha in sorted(unique):publish(out/'objects'/sha,store.get(sha))
+    out=outside(output);require(not out.resolve().is_relative_to(store.root.resolve()),'export must remain outside catalogue')
+    out.mkdir(mode=0o700,exist_ok=False);(out/'objects').mkdir(mode=0o700)
+    for sha in sorted(unique):publish(out/'objects'/sha,records[sha] if sha in records else store.get(sha))
     return publish_record(out/'manifest.json',{'format':'foundry.catalogue-export.v1','scope':'local-only',
         'entries':rows,'objects':[{'sha256':sha,'bytes':unique[sha],'path':'objects/'+sha} for sha in sorted(unique)],
-        'publicExport':'BLOCKED','visualReview':'NOT RUN','redistributionReview':'NOT RUN'})
+        'publicExport':'BLOCKED','visualReview':'NOT RUN','redistributionReview':'NOT RUN','catalogueIssues':issues})

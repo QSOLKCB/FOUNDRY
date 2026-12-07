@@ -41,8 +41,9 @@ def main():
                     r=export_local(store,a.entries,a.output,a.scope)
                     result={'receiptSha256':r['receiptSha256'],'entries':len(r['entries']),'scope':r['scope']}
         print(json.dumps(result,indent=2,ensure_ascii=False))
-        if a.command=='run' and (result['remaining'] or result['counts']['REJECTED'] or result['counts']['FAILED']):return 2
+        if a.command=='run' and (result['remaining'] or result['counts']['REJECTED'] or result['counts']['FAILED'] or result['counts']['CORRUPT']):return 2
         if a.command=='audit' and (result['issues'] or result['pending']):return 2
+        if a.command=='search' and result['issues']:return 2
         return 0
     except KeyboardInterrupt:
         print('AF-008: cancelled; committed items retained, rerun the same job to resume',file=sys.stderr);return 130
