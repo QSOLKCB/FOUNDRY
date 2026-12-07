@@ -11,11 +11,11 @@
       "sourceSha256": "7c13316c35c7e50e35b975fa86cc0867dd7e2e6a29a9b565f6ba882cc84a6c5a",
       "sourceBytes": 3738,
       "destination": "scripts/asset_foundry.js",
-      "gitBlobSha1": "190c6653946a048bf0c1813849704dfdd90bf821",
-      "sha256": "471964953dc941ced783197464974e65497f076bbe8855f9f77e573b7b064c91",
-      "bytes": 4645,
+      "gitBlobSha1": "555e758f6f890d767501c417f198fcc58106f0ee",
+      "sha256": "e60d1331d21419a27f11f5f1ea6f1b4739394b0116e3197355fed5ecbd45ee2c",
+      "bytes": 5356,
       "licence": "Apache-2.0",
-      "changes": "Standalone receipt and custom budget profiles, verified staging copy for Blender"
+      "changes": "Standalone receipt and custom budget profiles, verified staging copy for Blender; AF-009 descriptor-based bounded reads and private output path policy"
     },
     {
       "source": "scripts/foundry_blender.py",

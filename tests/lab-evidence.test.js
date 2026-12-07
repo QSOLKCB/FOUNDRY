@@ -9,7 +9,7 @@ async function fixture(){
  const profile={...defaultProfile,samples:1,resolution:32,views:[[0,0]]};
  const profileText=JSON.stringify(profile);
  const checks=Object.fromEntries(["bounds","pivot","area","degeneracy","surfaceP95","surfaceMaximum","faceNormals","authoredNormals","silhouette","material","texture","surfaceColor"].map(k=>[k,{value:0,threshold:1,operator:"<=",status:"PASS"}]));
- const receipt={format:"foundry.equivalence.v1",algorithm:"foundry.af002.bvh.v1",profile,profileSha256:await seal(profileText),source:ids[0],candidate:ids[1],
+ const receipt={format:"foundry.equivalence.v1",algorithm:"foundry.af002.bvh.v2",profile,profileSha256:await seal(profileText),source:ids[0],candidate:ids[1],
   commonFrame:{scale:1,offsetM:[0,0,0],units:"metres",axes:"glTF right-handed Y-up",bounds:"referenced triangle vertices"},
   admission:[{status:"PASS"},{status:"PASS"}],bounds:[{min:[0,0,0],max:[1,1,1]},{min:[0,0,0],max:[1,1,1]}],pivotsM:[[[0,0,0]],[[0,0,0]]],
   checks,numericalDisposition:"PASS",visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN",

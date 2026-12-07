@@ -6,8 +6,10 @@ import signal
 import subprocess
 import sys
 import tempfile
+import selectors
+import time
 
-from .store import ROOT, MAX_RECORD, require, decode, read_json
+from .store import ROOT, MAX_RECORD, MAX_ASSET, require, decode, read_json
 
 
 def run(args, *, data=None, timeout):
@@ -15,12 +17,27 @@ def run(args, *, data=None, timeout):
     # timeout terminate the entire group (including Blender), not just Python.
     env = {**os.environ, 'OMP_NUM_THREADS':'1', 'OPENBLAS_NUM_THREADS':'1',
            'MKL_NUM_THREADS':'1', 'NUMBA_NUM_THREADS':'1'}
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as input_file:
+        if data is not None:
+            require(type(data) is bytes and len(data)<=MAX_ASSET,'worker input budget')
+            input_file.write(data);input_file.seek(0)
         p = subprocess.Popen(args, cwd=ROOT, env=env, start_new_session=True,
-                             stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
-                             stdout=output, stderr=subprocess.DEVNULL)
+                             stdin=input_file if data is not None else subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        deadline=time.monotonic()+timeout;raw=bytearray()
         try:
-            p.communicate(data, timeout=timeout)
+            with selectors.DefaultSelector() as selector:
+                selector.register(p.stdout,selectors.EVENT_READ)
+                while True:
+                    remaining=deadline-time.monotonic()
+                    if remaining<=0:raise subprocess.TimeoutExpired(args,timeout)
+                    if not selector.select(min(remaining,1)):continue
+                    block=os.read(p.stdout.fileno(),65536)
+                    if not block:break
+                    require(len(raw)+len(block)<=MAX_RECORD,'worker output budget')
+                    raw.extend(block)
+            p.wait(timeout=max(.001,deadline-time.monotonic()))
+            return p.returncode, bytes(raw)
         except BaseException:
             try:
                 os.killpg(p.pid, signal.SIGKILL)
@@ -28,10 +45,8 @@ def run(args, *, data=None, timeout):
                 pass
             p.wait()
             raise
-        output.seek(0)
-        raw = output.read(MAX_RECORD+1)
-        require(len(raw)<=MAX_RECORD, 'worker output budget')
-        return p.returncode, raw
+        finally:
+            p.stdout.close()
 
 
 def inspect(data, kind, timeout):

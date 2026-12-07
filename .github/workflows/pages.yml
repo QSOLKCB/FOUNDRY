@@ -27,42 +27,8 @@ jobs:
       - name: Verify dependency provenance
         run: python3 scripts/verify_vendor.py
 
-      - name: Package public laboratory
-        run: |
-          python3 - <<'PY'
-          import hashlib
-          import json
-          import shutil
-          from pathlib import Path
-          from scripts.serve import ALLOWED, public_path
-
-          output = Path("_site")
-          output.mkdir(exist_ok=False)
-          manifest = {}
-
-          for relative in sorted(ALLOWED):
-              source = public_path("/" + relative)
-              if source is None:
-                  raise RuntimeError(f"Invalid public file: {relative}")
-
-              target = output / relative
-              target.parent.mkdir(parents=True, exist_ok=True)
-              shutil.copyfile(source, target)
-
-              data = target.read_bytes()
-              manifest[relative] = {
-                  "bytes": len(data),
-                  "sha256": hashlib.sha256(data).hexdigest()
-              }
-
-          (output / ".nojekyll").touch()
-
-          (output / "manifest.json").write_text(
-              json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-          )
-
-          print(f"Packaged {len(manifest)} allowlisted files")
-          PY
+      - name: Package public laboratory from exact tree
+        run: python3 scripts/trust.py pages
 
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
