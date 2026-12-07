@@ -1,0 +1,13 @@
+# Security and local data handling
+
+FOUNDRY is intended for offline local processing. The standalone runtime is not yet delivered. The planned GLB admission layer limits malformed references, resource amplification, unsupported extensions and dangerous file handling; it is not a complete file-format validator or a security sandbox for arbitrary hostile content. Use trusted local assets and a maintained browser/Blender installation. Keep automatic script execution disabled when invoking Blender, avoid untrusted plugins and run processing with ordinary user privileges.
+
+Keep original and derived private assets outside the repository and served directory. Bind local development servers to loopback. Do not serve or publish a repository recursively without reviewing its output allowlist. No external requests, automatic uploads or hidden telemetry are permitted by the runtime contract. Ignore rules are a convenience, not a data-loss-prevention boundary.
+
+## Reporting a vulnerability
+
+For sensitive findings, use GitHub's private vulnerability reporting if enabled for this repository, or contact the maintainer privately to arrange disclosure. Do not post exploitable inputs, restricted models, credentials or personal paths in public issues. Ordinary non-sensitive defects may be reported through the repository issue tracker.
+
+Provide the exact affected commit or release, environment, bounded minimal reproduction, expected versus actual result, observed impact and any proposed remediation. Prefer a synthetic fixture rather than a private model. Report suspected resource exhaustion, failed cleanup, path traversal, unsafe subprocess invocation, missing approval enforcement or unintended network requests. Do not claim an affected version is safe merely because it passed unrelated tests.
+
+Supported version and vulnerability handling commitments will be established before the first qualified release.

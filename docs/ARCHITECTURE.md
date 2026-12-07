@@ -1,0 +1,43 @@
+# Architecture — independent visual asset engineering
+
+Status: planned contracts. AF-001 ports the existing BlackSector Foundry; later milestones add capabilities in ROADMAP.md. No runtime module is delivered by the documentation PR.
+
+## Boundaries
+
+| Layer | Responsibility |
+| --- | --- |
+| Admission | Static GLB header, JSON/BIN, bounded buffers, accessors, mesh and texture accounting; deterministic error reasons |
+| Provenance | Immutable source and candidate digests, source origin, tool/config identity, review evidence |
+| Transformation | Optional local Blender and later measured algorithms; staged outputs and receipts, no implicit promotion |
+| Equivalence | Engine-independent geometry and texture comparison in a declared frame; AF-002 |
+| Laboratory | Local Three.js presentation, explicit resource ownership, actual selected file identity |
+| Qualification | Profile-specific decisions, independent evidence and explicit maintainer review |
+| Consumer | Downstream loading and render policy; consumer owns gameplay, collision and physics |
+
+Data flows from immutable source through structural admission, transformation, numerical comparison, review and export. Presentation never changes source geometry or approval state. CLI and laboratory share admission rules; larger offline source inspection is explicitly distinct from browser decode admission.
+
+## Proposed layout
+
+```text
+foundry/      Native browser laboratory and shared admission modules
+scripts/      Local CLI, optional Blender worker, smoke and verification tools
+tests/        Original fixtures, regressions, independent numerical oracles
+vendor/       Exact local dependency closure, hashes and notices
+docs/         Architecture, missions, contracts and public-safe receipts
+```
+
+Retain the narrow donor layout during AF-001 unless a concrete portability issue requires change. Later SDK modules must remain importable without laboratory, Blender or editor dependencies. Use relative local imports and a local import map; no runtime CDN.
+
+## Coordinate and resource contracts
+
+GLB/glTF 2.0 is the initial subset; unsupported formats, animation, skinning and compression are explicit rejections until separately qualified. Source transforms, orientation, units, pivot and reference frame must be documented. Preview fitting is a presentation transform and must not erase measured differences between source and candidate. User-selectable profiles replace BlackSector's fixed humanoid assumptions.
+
+Initial inherited browser caps are 16 Mi decoded image pixels and separately 16 Mi conservatively counted texture-instance pixels, plus device texture dimensions and bounded file, geometry and hierarchy counts. Offline metadata inspection may describe larger sources under its separate cap without decoding. These are initial estimates, not measured memory guarantees. Reassess profile limits when both models are displayed simultaneously. Pin-specific parser ownership hooks require regression testing on every dependency update. Failures must not appear as successfully loaded incomplete models.
+
+## Equivalence boundary
+
+AF-002 defines deterministic samples, common coordinate frames, triangle-distance oracle, silhouettes, UV/material handling and receipt schemas. AF-003 makes transformations subject to those profiles. AF-004 visualises measurements with synchronized controls; it must not use a separate unverified comparison method. AF-005 through AF-008 extend contracts only at their own qualification gates. See [qualification policy](QUALIFICATION.md).
+
+## Offline and publication boundary
+
+Keep private files outside the repository and, wherever possible, outside the served directory. Browser file selection must not upload assets. Public release packaging is an explicit allowlist, not a recursive copy of a working directory; exclude ignored local data, evidence not approved for release and unfinished candidates. Downstream projects consume qualified, versioned manifests, not live mutable Foundry state.
