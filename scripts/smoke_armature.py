@@ -64,7 +64,7 @@ def main():
                     return json.loads(page.locator("#report").inner_text())
                 load()
                 require(report()["clip"] is None, "initial rest pose")
-                page.locator("#time").fill(".5")
+                page.locator("#time").fill("0.5")
                 page.wait_for_function("""()=>{const c=document.querySelector('#rigView');return Number(c.dataset.time)===.5;}""")
                 row=report()
                 require(row["sha256"]==expected and row["root"]==[.25,0,0] and abs(row["bounds"]["min"][0]+.75)<1e-8, "analytic posed bounds")

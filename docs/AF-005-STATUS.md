@@ -25,3 +25,33 @@ and assertion adapters; armature browser and CLI source syntax compiled
 with module imports removed. This is not native Bun/Chromium execution.
 The subsequent corrective commit adds admitted rounding normalization,
 independent joint loop closure and an exclusive-publication regression.
+
+## Owner-operated native validation
+
+Owner terminal output identifies commit 1624d1c4dfe74b8adb23a4b482ad7805450a5c27, tree
+979238a073ee5355883303975dd369cae1a249d0, Bun 1.4.5. Native Bun: 37/37 tests
+(230 assertions); server security: 2/2; five vendor and fifteen
+extracted/adapted files verified. Native CLI template, author, inspect,
+roundtrip and comparison completed. Source and roundtrip are byte-identical
+(2684 bytes, SHA-256
+e6453cb72ba19fea8a000505ab6f7de9bdfb06cd14a51ebf628768e8f981ca0f).
+Numerical disposition PASS, ten applicable checks passed and three
+absolute-closure checks NOT APPLICABLE under the default profile; receipt
+770e6e6618fc1ea15ee989a6823618e755f001c39c0586277445e52ea2a486df.
+
+Native Chromium smoke completed CLI setup, exclusive publication check,
+selected rig identity and rendered triangle count, then stopped at line
+67 because Playwright's range-input fill rejects ".5". Corrected to "0.5"
+without changing application code, thresholds or CSP. The complete
+browser acceptance and disposal sequence requires rerun.
+
+Owner interactive browser export of the original synthetic hinge GLB
+and pose JSON was independently inspected: uploaded GLB SHA-256 matches
+the above source and report, and the reported root translation, hinge
+rotation and posed bounds at 0.1403000000007451 s match the analytic
+fixture to floating-point precision. This is additional sampled pose
+evidence, not complete browser smoke, native GPU or visual approval.
+No uploaded assets or reports committed.
+
+These are observations on the initial PR head, not native execution of
+the corrective commit.
