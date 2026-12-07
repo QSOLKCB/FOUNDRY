@@ -1,0 +1,117 @@
+{
+  "format": "foundry.extraction.v1",
+  "repository": "QSOLKCB/BlackSector",
+  "commit": "e7cbe95f30edcfaf5371fddd782eb003487b1575",
+  "tree": "7285373ad7152d0d369239eb24ac0096f970c9dc",
+  "verifiedExtractionCommit": "5547f98bed5f0ee5eac2c5a364e7de39482ec3b6",
+  "files": [
+    {
+      "source": "foundry/app.js",
+      "sourceGitBlobSha1": "846d40115f95f60beabc9d53b014f00539d0f8c3",
+      "sourceSha256": "377cb7e9b0b19e7769f10d14e43bef02ec20cb6efedbd30a2f7751efc6911b27",
+      "sourceBytes": 5354,
+      "destination": "foundry/app.js",
+      "gitBlobSha1": "93f22d0949db79c66d57023ebeb05bcdf8da1bd9",
+      "sha256": "8a5b3ada97cd8e81c5f0636165b41fa31231a545914e867a9470eddb94910d09",
+      "bytes": 7013,
+      "licence": "Apache-2.0",
+      "changes": "Independent UI, budget and fit controls, advisory envelope, render evidence, clear failure state"
+    },
+    {
+      "source": "foundry/catalog.js",
+      "sourceGitBlobSha1": "5e3735be22d87596cf96b6a135eb2cc0165e3c33",
+      "sourceSha256": "8b5c7563569742215b615e6ddf808869462cdaea093746637f8b9942994a40b5",
+      "sourceBytes": 5973,
+      "destination": "foundry/catalog.js",
+      "gitBlobSha1": "16b4c58b51e1edee53a27f4280eca2f33a0ebd0e",
+      "sha256": "d8b9e618dd305223f3ec01609ae42f9fef84e0c32c94efc6c53d7de5066ed71b",
+      "bytes": 440,
+      "licence": "Apache-2.0",
+      "changes": "Replace game-specific catalogue with only public-safe historical benchmark identities; no default classification"
+    },
+    {
+      "source": "foundry/demo.js",
+      "sourceGitBlobSha1": "4d9b68f9b903b37849600aca38662a6c6b421ec7",
+      "sourceSha256": "c6171717808e172eebf74f6fa1c051f894f75d07f945504fbf9052ec071e0a9e",
+      "sourceBytes": 1553,
+      "destination": "foundry/demo.js",
+      "gitBlobSha1": "4d9b68f9b903b37849600aca38662a6c6b421ec7",
+      "sha256": "c6171717808e172eebf74f6fa1c051f894f75d07f945504fbf9052ec071e0a9e",
+      "bytes": 1553,
+      "licence": "Apache-2.0",
+      "changes": "Unchanged original synthetic donor fixture"
+    },
+    {
+      "source": "foundry/glb.js",
+      "sourceGitBlobSha1": "13b8cd0535e7c5d394143d399634ca9194f3b8e2",
+      "sourceSha256": "f88bab85a4a8eb311372f74df78e9c01a1514f397c0fb66684ef8410707280ab",
+      "sourceBytes": 12203,
+      "destination": "foundry/glb.js",
+      "gitBlobSha1": "befca05d3b421830d138e71b85ea8acae1a151fe",
+      "sha256": "75bc062beffaa56e50b06b0501b27921ecd6322d0f1169dcb344de91e6aefeed",
+      "bytes": 13016,
+      "licence": "Apache-2.0",
+      "changes": "Generic presets, validated bounded custom budgets; inherited preview/source caps unchanged"
+    },
+    {
+      "source": "foundry/index.html",
+      "sourceGitBlobSha1": "c274ec0624be6ed769f21c6283af87d8752edd9f",
+      "sourceSha256": "c88dcdbcbb44dbaa2671912a7b03f711aaa802678bc142f39b8d35072c3c66a0",
+      "sourceBytes": 2045,
+      "destination": "foundry/index.html",
+      "gitBlobSha1": "962c18ac06d46d909ede18fcd6e90d83b1f65138",
+      "sha256": "dced25d5085c28001f9e8c43d0fb6a4c3cdea8df618377622d5c73ecf40195ca",
+      "bytes": 3412,
+      "licence": "Apache-2.0",
+      "changes": "Standalone branding and configurable profiles"
+    },
+    {
+      "source": "foundry/model-bounds.js",
+      "sourceGitBlobSha1": "05e1b6ca2cbd42a3a6b387f4d1320de35cbb6faf",
+      "sourceSha256": "2e05abc222f77b9527010f0892f1a6259179db76da57e96feaf0828014be245e",
+      "sourceBytes": 1234,
+      "destination": "foundry/model-bounds.js",
+      "gitBlobSha1": "f08527117e37d27c6f04f95c105255d8cf78f440",
+      "sha256": "4b948011b8499830893c7460dc7e34607b888c9ecc697d28d9b28ccef786cbc0",
+      "bytes": 2318,
+      "licence": "Apache-2.0",
+      "changes": "Add longest-axis fitting and refit from original bounds; retain legacy height API"
+    },
+    {
+      "source": "foundry/model.js",
+      "sourceGitBlobSha1": "2ea03ce75bd9ddca04b34631306c9450aa315835",
+      "sourceSha256": "9c799bd4245ea2d61536dbe54dcfabbb7204477d3c03ae299ea6bf210743cdf3",
+      "sourceBytes": 1570,
+      "destination": "foundry/model.js",
+      "gitBlobSha1": "7f8b3e0b3cecaee0a1a308710f28a109185b8b8c",
+      "sha256": "986114210da2f93b0dc0d3174c90913847a099be194cb93f524150c1548b48b8",
+      "bytes": 1566,
+      "licence": "Apache-2.0",
+      "changes": "Independent parser plugin name and preview fitting"
+    },
+    {
+      "source": "foundry/preview-resources.js",
+      "sourceGitBlobSha1": "42e4b64f1a1c2baebe72677035ffd848a31b29bb",
+      "sourceSha256": "370d24786d8ac45622fdc8326c193af4de7661357028a3f6879080b3b59d7ff3",
+      "sourceBytes": 2960,
+      "destination": "foundry/preview-resources.js",
+      "gitBlobSha1": "42e4b64f1a1c2baebe72677035ffd848a31b29bb",
+      "sha256": "370d24786d8ac45622fdc8326c193af4de7661357028a3f6879080b3b59d7ff3",
+      "bytes": 2960,
+      "licence": "Apache-2.0",
+      "changes": "Unchanged owned bitmap and parser resource lifecycle"
+    },
+    {
+      "source": "foundry/style.css",
+      "sourceGitBlobSha1": "42af25a0f2c506965acdc8a42414465281f498f6",
+      "sourceSha256": "22167c31ce3882444ac39f572122c091f0e001f5ddc676a9590e70567f17110f",
+      "sourceBytes": 1232,
+      "destination": "foundry/style.css",
+      "gitBlobSha1": "716a0baf222831e23bac3531f93c2aa91e042614",
+      "sha256": "3d6b9f3ad04fc4eaddacb27ace76b2a4f218c8c0b0d974f6cc7acc9156a38f10",
+      "bytes": 1638,
+      "licence": "Apache-2.0",
+      "changes": "Independent laboratory profile controls and landing page"
+    }
+  ]
+}
