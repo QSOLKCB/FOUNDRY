@@ -65,13 +65,19 @@ def policy(root=ROOT):
         for line in text.splitlines():
             if '--with playwright' in line:require('--with playwright==1.56.0' in line,'Playwright pin')
         workflows[p.name]=refs
-    require({'verify.yml','pages.yml'}<=set(workflows),'workflow inventory')
+    require({'verify.yml','pages.yml','endurance.yml'}==set(workflows),'workflow inventory')
     for name in ('LICENSE','vendor/three/LICENSE','vendor/lock.json'):
         require((root/name).is_file() and (root/name).stat().st_size>0,'missing notice/provenance')
     return {'requirements':pins,'workflowActions':workflows,'status':'PASS'}
 
 
 def kill(p):
+    # Give Python workers a chance to clean up their own nested process
+    # groups (the catalogue worker deliberately creates a separate session).
+    try:os.killpg(p.pid,signal.SIGINT)
+    except ProcessLookupError:pass
+    try:p.wait(timeout=5)
+    except subprocess.TimeoutExpired:pass
     try:os.killpg(p.pid,signal.SIGKILL)
     except ProcessLookupError:pass
     p.wait()

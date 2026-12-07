@@ -47,11 +47,11 @@
       "sourceSha256": "f88bab85a4a8eb311372f74df78e9c01a1514f397c0fb66684ef8410707280ab",
       "sourceBytes": 12203,
       "destination": "foundry/glb.js",
-      "gitBlobSha1": "b5d667b0efdab6900e29d7d2cb94e72b71b29a5e",
-      "sha256": "b816506c0a0f4a22a7ca9a37f56b7e79b9e18d229b1d5bcf637d124e6fdd7e4b",
-      "bytes": 15826,
+      "gitBlobSha1": "6b9716ddb4eca40ae807ec0573ae399e9ca8953a",
+      "sha256": "13b673990293c6a5381b38fbe68eb4ee9adc03e03b0ab40aa9a12d5ca042b56b",
+      "bytes": 16547,
       "licence": "Apache-2.0",
-      "changes": "Generic presets, validated bounded custom budgets; inherited preview/source caps unchanged; reject inconsistent POSITION bounds and strided element indices; bound aggregate bufferView copies and reject primitive-restart indices; AF-009 explicit-null, name, normalization and rigid affine transform admission hardening"
+      "changes": "Generic presets, validated bounded custom budgets; inherited preview/source caps unchanged; reject inconsistent POSITION bounds and strided element indices; bound aggregate bufferView copies and reject primitive-restart indices; AF-009 explicit-null, name, normalization and rigid affine transform admission hardening; AF-009 bound accumulated world transforms and admit only Float32 quaternion rounding"
     },
     {
       "source": "foundry/index.html",

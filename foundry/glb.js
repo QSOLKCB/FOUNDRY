@@ -141,17 +141,28 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  const scenes=array(g.scenes,1,"scenes");if(scenes.length!==1||(g.scene??0)!==0)fail("one scene required");
  named(scenes[0]);
  const visited=new Set();let triangles=0,vertices=0,primitives=0;
- function visit(i,depth){
+ const unit=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],WORLD=1e7;
+ function matrix(n){
+  if(n.matrix!==undefined)return n.matrix;
+  const [x,y,z,w]=n.rotation??[0,0,0,1],[a,b,c]=n.scale??[1,1,1],[tx,ty,tz]=n.translation??[0,0,0];
+  return [(1-2*(y*y+z*z))*a,2*(x*y+w*z)*a,2*(x*z-w*y)*a,0,
+   2*(x*y-w*z)*b,(1-2*(x*x+z*z))*b,2*(y*z+w*x)*b,0,
+   2*(x*z+w*y)*c,2*(y*z-w*x)*c,(1-2*(x*x+y*y))*c,0,tx,ty,tz,1];
+ }
+ function product(a,b){return Array.from({length:16},(_,i)=>{const row=i%4,col=i-row;return a[row]*b[col]+a[row+4]*b[col+1]+a[row+8]*b[col+2]+a[row+12]*b[col+3];});}
+ function visit(i,depth,parent){
   if(depth>32||visited.has(i))fail("node cycle/shared node");
   const n=index(nodes,i,"node");visited.add(i);named(n);optional(n,["children","weights"]);
   if(n.skin!==undefined||n.camera!==undefined||n.weights)fail("static nodes only");
   for(const [k,size] of [["matrix",16],["translation",3],["rotation",4],["scale",3]])if(n[k]!==undefined&&(!Array.isArray(n[k])||n[k].length!==size||n[k].some(x=>typeof x!=="number"||Math.abs(x)>1e6)))fail("node transform");
   if(n.matrix!==undefined&&(n.translation!==undefined||n.rotation!==undefined||n.scale!==undefined||n.matrix[3]!==0||n.matrix[7]!==0||n.matrix[11]!==0||n.matrix[15]!==1))fail("non-affine or mixed node transform");
-  if(n.rotation!==undefined&&Math.abs(Math.hypot(...n.rotation)-1)>8*Number.EPSILON)fail("non-unit node rotation");
+  if(n.rotation!==undefined&&Math.abs(Math.hypot(...n.rotation)-1)>2**-24+8*Number.EPSILON)fail("non-unit node rotation");
+  const world=product(parent,matrix(n));
+  if(world.some(x=>!Number.isFinite(x)||Math.abs(x)>WORLD))fail("world transform bound");
   if(n.mesh!==undefined){const m=index(stats,n.mesh,"mesh");triangles+=m.triangles;vertices+=m.vertices;primitives+=m.primitives;}
-  for(const child of array(n.children??[],PREVIEW.nodes,"children"))visit(child,depth+1);
+  for(const child of array(n.children??[],PREVIEW.nodes,"children"))visit(child,depth+1,world);
  }
- for(const i of array(scenes[0].nodes,PREVIEW.nodes,"roots"))visit(i,0);
+ for(const i of array(scenes[0].nodes,PREVIEW.nodes,"roots"))visit(i,0,unit);
  if(visited.size!==nodes.length||!triangles||triangles>PREVIEW.triangles||vertices>PREVIEW.vertices||primitives>PREVIEW.primitives)fail("scene budget or unused nodes");
  const images=array(g.images??[],PREVIEW.images,"images").map(im=>{
   named(im);

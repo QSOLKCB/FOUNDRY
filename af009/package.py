@@ -53,7 +53,9 @@ def source_inventory(root=ROOT):
         require(len(raw)==size and blob_hash(raw)==sha,'Git blob identity')
         p=root/path
         require(not any(q.is_symlink() for q in (p,*p.parents) if q.is_relative_to(root)) and p.is_file(),'tracked worktree file type')
-        actual=read(p,MAX_PUBLIC) if size else p.read_bytes()
+        if size:actual=read(p,MAX_PUBLIC)
+        else:
+            with p.open('rb') as f:actual=f.read(1)
         require(actual==raw,'tracked worktree bytes differ: '+path)
         total+=size
         rows[path]={'mode':mode,'gitBlobSha1':sha,'bytes':size,'sha256':digest(raw)}
@@ -69,7 +71,9 @@ def build(output, *, root=ROOT, allowed=ALLOWED, pages=False):
     output=Path(output).absolute()
     if pages:
         require(output==root/'_site' and not output.exists() and not output.is_symlink(),'invalid Pages staging path')
-    else:outside(output)
+    else:
+        outside(output)
+        require(not output.resolve().is_relative_to(root),'private output must be outside source tree')
     payload={};total=0
     for name in sorted(allowed):
         with open_public(name,root) as f:

@@ -72,3 +72,13 @@ class TrustTests(unittest.TestCase):
     def test_repository_pin_policy(self):
         from af009.evidence import policy
         self.assertEqual(policy()['status'],'PASS')
+
+    def test_catalogue_worker_output_is_bounded_during_execution(self):
+        import sys
+        from unittest.mock import patch
+        from af008 import worker
+        with patch.object(worker,'MAX_RECORD',1024):
+            with self.assertRaisesRegex(ValueError,'worker output budget'):
+                worker.run([sys.executable,'-c','import sys,time;sys.stdout.write("x"*100000);sys.stdout.flush();time.sleep(10)'],timeout=3)
+        code,data=worker.run([sys.executable,'-c','import sys;sys.stdout.buffer.write(sys.stdin.buffer.read())'],data=b'bounded',timeout=3)
+        self.assertEqual((code,data),(0,b'bounded'))

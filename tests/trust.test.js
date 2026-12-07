@@ -18,6 +18,8 @@ test("static admission rejects explicit nulls, malformed names and non-rigid tra
  expect(()=>inspectGLB(demoGLB(g=>g.accessors[1].normalized=true))).toThrow("index type");
  expect(()=>inspectGLB(demoGLB(g=>g.accessors[0].normalized=true))).toThrow("accessor normalization");
  expect(inspectGLB(demoGLB(g=>g.nodes[0].rotation=[0,0,Math.SQRT1_2,Math.SQRT1_2])).triangles).toBe(4);
+ expect(inspectGLB(demoGLB(g=>g.nodes[0].rotation=[0,0,Math.fround(Math.SQRT1_2),Math.fround(Math.SQRT1_2)])).triangles).toBe(4);
+ expect(()=>inspectGLB(demoGLB(g=>{g.nodes=[{children:[1],scale:[10000,10000,10000]},{mesh:0,scale:[10000,10000,10000]}];}))).toThrow("world transform bound");
 });
 test("header and image mutations reject without decoding",()=>{
  for(const [offset,value] of [[0,0],[4,3],[8,0xffffffff],[12,0xffffffff],[16,0],[20+new DataView(demoGLB()).getUint32(12,true),0xffffffff]]){

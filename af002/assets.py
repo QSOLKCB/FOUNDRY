@@ -57,7 +57,7 @@ def node_matrix(node):
             raise ValueError('non-affine matrix')
     else:
         q = np.asarray(node.get('rotation',[0,0,0,1]), dtype=np.float64)
-        if abs(np.linalg.norm(q)-1)>8*np.finfo(np.float64).eps:
+        if abs(np.linalg.norm(q)-1)>2**-24+8*np.finfo(np.float64).eps:
             raise ValueError('non-unit quaternion')
         x,y,z,w=q  # use the admitted stored coefficients, as the pinned loader does
         m=np.eye(4)
