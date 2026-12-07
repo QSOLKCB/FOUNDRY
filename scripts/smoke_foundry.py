@@ -49,15 +49,15 @@ def main():
                 require(page.request.get(origin + "/.git/config").status == 404, "private path served")
                 for i in range(3):
                     page.click("#demo")
-                    page.wait_for_function("!document.querySelector('#export').disabled")
+                    page.wait_for_function("() => (!document.querySelector('#export').disabled)")
                     row = json.loads(page.locator("#report").inner_text())
                     require(row["triangles"] == 4 and abs(row["normalisedSize"][1] - 2) < 1e-5, "fixture bounds or count")
                     page.wait_for_function("""hash => {const canvas=document.querySelector("#view");return canvas.dataset.renderedSha256===hash && Number(canvas.dataset.renderedTriangles)===4;}""", arg=row["sha256"])
                     rows.append(row)
                 page.locator("#file").set_input_files({"name": "invalid.glb", "mimeType": "model/gltf-binary", "buffer": b"invalid"})
-                page.wait_for_function("document.querySelector('#status').textContent.startsWith('GLB:')")
+                page.wait_for_function("() => (document.querySelector('#status').textContent.startsWith('GLB:'))")
                 page.click("#demo")
-                page.wait_for_function("!document.querySelector('#export').disabled")
+                page.wait_for_function("() => (!document.querySelector('#export').disabled)")
                 with page.expect_download() as download:
                     page.click("#export")
                 require(json.loads(Path(download.value.path()).read_text())["triangles"] == 4, "inspection export invalid")
@@ -92,11 +92,11 @@ def main():
                     const transfer=new DataTransfer();transfer.items.add(new File([buffer],'corrupt-image.glb'));
                     const input=document.querySelector('#file');input.files=transfer.files;input.dispatchEvent(new Event('change'));
                 }""")
-                page.wait_for_function("!document.querySelector('#file').disabled")
+                page.wait_for_function("() => (!document.querySelector('#file').disabled)")
                 require(page.locator("#export").is_disabled(), "corrupt image was accepted")
                 require("Local preview" not in page.locator("#status").inner_text(), "corrupt image reported success")
                 page.click("#demo")
-                page.wait_for_function("!document.querySelector('#export').disabled")
+                page.wait_for_function("() => (!document.querySelector('#export').disabled)")
 
                 # Always exercise the asynchronous file selection path with an original
                 # textured fixture, even when no private benchmark is supplied.
@@ -128,7 +128,7 @@ def main():
                         File.prototype.arrayBuffer=function(){File.prototype.arrayBuffer=read;return new Promise((resolve,reject)=>{window.releaseFoundryRead=()=>read.call(this).then(resolve,reject);});};
                     }""")
                     page.locator("#file").set_input_files({"name": asset_name, "mimeType": "model/gltf-binary", "buffer": asset_data})
-                    page.wait_for_function("typeof window.releaseFoundryRead === 'function'")
+                    page.wait_for_function("() => (typeof window.releaseFoundryRead === 'function')")
                     require(page.locator("#export").is_disabled(), "stale export enabled during file read")
                     page.select_option("#category", "prop")
                     page.evaluate("window.releaseFoundryRead()")

@@ -141,7 +141,7 @@ def main():
                 page.locator("#source").set_input_files(candidate)
                 page.locator("#candidate").set_input_files(source)
                 page.click("#load")
-                page.wait_for_function("!document.querySelector('#export').disabled")
+                page.wait_for_function("() => (!document.querySelector('#export').disabled)")
                 page.locator("#measurement").set_input_files(bundle)
                 page.wait_for_function("""()=>document.querySelector('#status').textContent.includes('identity mismatch')""")
                 require(report()["measurements"] is None, "wrong pair evidence admitted")
@@ -149,7 +149,7 @@ def main():
                 # Exercise one-resident fallback and then repeated simultaneous replacement/disposal.
                 page.check("#sequential")
                 load_pair()
-                page.wait_for_function("!document.querySelector('#switch').disabled")
+                page.wait_for_function("() => (!document.querySelector('#switch').disabled)")
                 page.wait_for_function("""()=>{const c=document.querySelector('#comparison');return c.dataset.sourceSha256===''&&Number(c.dataset.candidateTriangles)===4;}""")
                 page.click("#switch")
                 page.wait_for_function("""()=>{const c=document.querySelector('#comparison');return c.dataset.candidateSha256===''&&Number(c.dataset.sourceTriangles)===4;}""")
