@@ -1,0 +1,81 @@
+{
+  "format": "foundry.extraction.v1",
+  "repository": "QSOLKCB/BlackSector",
+  "commit": "e7cbe95f30edcfaf5371fddd782eb003487b1575",
+  "tree": "7285373ad7152d0d369239eb24ac0096f970c9dc",
+  "verifiedExtractionCommit": "5547f98bed5f0ee5eac2c5a364e7de39482ec3b6",
+  "files": [
+    {
+      "source": "scripts/asset_foundry.js",
+      "sourceGitBlobSha1": "8a0077e957a800c3ab57b5cc8d0e6069958c0acf",
+      "sourceSha256": "7c13316c35c7e50e35b975fa86cc0867dd7e2e6a29a9b565f6ba882cc84a6c5a",
+      "sourceBytes": 3738,
+      "destination": "scripts/asset_foundry.js",
+      "gitBlobSha1": "190c6653946a048bf0c1813849704dfdd90bf821",
+      "sha256": "471964953dc941ced783197464974e65497f076bbe8855f9f77e573b7b064c91",
+      "bytes": 4645,
+      "licence": "Apache-2.0",
+      "changes": "Standalone receipt and custom budget profiles, verified staging copy for Blender"
+    },
+    {
+      "source": "scripts/foundry_blender.py",
+      "sourceGitBlobSha1": "0e6077217f70489e1d38c156308aead717599ee0",
+      "sourceSha256": "373ec517f774d2459c91adafd85021dc34224b90e7fdc876a83f3ec8882c3d4b",
+      "sourceBytes": 1968,
+      "destination": "scripts/foundry_blender.py",
+      "gitBlobSha1": "0e6077217f70489e1d38c156308aead717599ee0",
+      "sha256": "373ec517f774d2459c91adafd85021dc34224b90e7fdc876a83f3ec8882c3d4b",
+      "bytes": 1968,
+      "licence": "Apache-2.0",
+      "changes": "Unchanged Blender conversion backend"
+    },
+    {
+      "source": "scripts/smoke_foundry.py",
+      "sourceGitBlobSha1": "4a99f7a26128b35424a28d86b8f2540bca79c08a",
+      "sourceSha256": "946721f7a42d089404e240e9c4c135e81452e02cd42720d8c7e41a65ec700b47",
+      "sourceBytes": 7527,
+      "destination": "scripts/smoke_foundry.py",
+      "gitBlobSha1": "e03ffd104176a26b4832ffa3d21980267651324b",
+      "sha256": "b9f1635ccaaf949bb6d31912a42dd442310b77e900dcc69be69ab077d25fea14",
+      "bytes": 10846,
+      "licence": "Apache-2.0",
+      "changes": "Standalone server, configurable profile, real textured synthetic fixture, render and file identity assertions"
+    },
+    {
+      "source": "tests/foundry-bounds.test.js",
+      "sourceGitBlobSha1": "eb0857f707c6a6125cb4c903133d1a1bb508ece0",
+      "sourceSha256": "4315e1ac3d92ecfe5bbc2f50ea8dc68016ede0e7b9f54c62be90bebac6ff14a5",
+      "sourceBytes": 1800,
+      "destination": "tests/foundry-bounds.test.js",
+      "gitBlobSha1": "eb0857f707c6a6125cb4c903133d1a1bb508ece0",
+      "sha256": "4315e1ac3d92ecfe5bbc2f50ea8dc68016ede0e7b9f54c62be90bebac6ff14a5",
+      "bytes": 1800,
+      "licence": "Apache-2.0",
+      "changes": "Unchanged inherited regression"
+    },
+    {
+      "source": "tests/foundry-resources.test.js",
+      "sourceGitBlobSha1": "bff10aac954f39afe4e9ea9127c4a733f1aee615",
+      "sourceSha256": "867b8dc06808f23a67fd828e79e9df410d0bf4b9eede9ff916f907d07e87ae00",
+      "sourceBytes": 2428,
+      "destination": "tests/foundry-resources.test.js",
+      "gitBlobSha1": "bff10aac954f39afe4e9ea9127c4a733f1aee615",
+      "sha256": "867b8dc06808f23a67fd828e79e9df410d0bf4b9eede9ff916f907d07e87ae00",
+      "bytes": 2428,
+      "licence": "Apache-2.0",
+      "changes": "Unchanged inherited regression"
+    },
+    {
+      "source": "tests/foundry.test.js",
+      "sourceGitBlobSha1": "5a96c68e9dbc071f302149791fcb13ac3070c83a",
+      "sourceSha256": "56008a5aede8a9900a586f0bf8d2a91882622834f5eb2d232dcfa8ca7cc1929f",
+      "sourceBytes": 5394,
+      "destination": "tests/foundry.test.js",
+      "gitBlobSha1": "5a96c68e9dbc071f302149791fcb13ac3070c83a",
+      "sha256": "56008a5aede8a9900a586f0bf8d2a91882622834f5eb2d232dcfa8ca7cc1929f",
+      "bytes": 5394,
+      "licence": "Apache-2.0",
+      "changes": "Unchanged inherited regression"
+    }
+  ]
+}
