@@ -91,3 +91,22 @@ intended-use and redistribution review remain NOT RUN.
 Static LOD only; animated families require separate skinning and deformation
 qualification. No change to AF-003 promotion, AF-005 pose evaluation, vendor
 pin or existing static inspector.
+
+## Verification
+
+```bash
+bun test ./tests
+uv run --no-project --python 3.13 --with-requirements requirements-af002.txt \
+  python -m unittest discover -s tests/af006 -v
+EVIDENCE="$(mktemp -d "$HOME/FOUNDRY-AF006-XXXXXX")"
+uv run --no-project --python 3.13 --with-requirements requirements-af002.txt \
+  --with playwright==1.56.0 python scripts/smoke_lod.py --evidence "$EVIDENCE"
+uv run --no-project --python 3.13 --with-requirements requirements-af002.txt \
+  python scripts/smoke_lod_generation.py --receipt "$EVIDENCE/blender-generation.json"
+```
+
+The browser smoke retains its original synthetic family in
+`$EVIDENCE/family` for interactive local review, with 512/128/32 triangles.
+The independent Blender generation gate requires an actually eligible
+family and retains the assessment even if the native transformation fails
+a preservation or resource gate. Do not relax gates to obtain a PASS.

@@ -44,7 +44,8 @@ def main():
             plan['levels'][0]['budget'].update(triangles=128,dimension=512)
             plan['levels'][1].update(enterM=6.,exitM=5.)
             plan['levels'][1]['budget'].update(triangles=32,dimension=512)
-            family=folder/'family'
+            # Retain the original synthetic family for the owner's interactive review.
+            family=args.evidence/'family'
             numerical=evaluate(sources[0],family,plan,smoke_profile(),sources[1:])
             require(numerical['numericalDisposition']=='PASS','original/adjacent numerical acceptance')
             ids=[x['sha256'] for x in numerical['levels']]
@@ -79,7 +80,7 @@ def main():
                 require([(x['from'],x['to']) for x in row['transitions']]==[(0,1),(1,2),(2,1),(1,0)],'hysteretic transitions')
                 for x in row['transitions']:
                     require(x['before']['sha256']==ids[x['from']] and x['after']['sha256']==ids[x['to']],'transition identity')
-                    require(x['before']['width']==x['after']['width'] and x['before']['height']==x['after']['height'],'fixed framebuffer')
+                    require(x['before']['width']==x['after']['width'] and x['before']['height']==x['after']['height'] and x['before']['view']==x['after']['view'],'fixed framebuffer and camera')
                     require(x['before']['drawCalls']>0 and x['after']['drawCalls']>0 and x['before']['triangles']==[512,128,32][x['from']] and x['after']['triangles']==[512,128,32][x['to']],'actual transition draws')
                     require(0<=x['difference']['rgbMae']<=1 and 0<=x['difference']['changedFraction']<=1,'measured RGB difference')
                     require(x['before']['geometries']==1 and x['after']['geometries']==1,'single resident geometry')

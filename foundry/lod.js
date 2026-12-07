@@ -46,7 +46,7 @@ function render(view,capture=false,shape=null){
  camera.position.set(d*Math.sin(yaw)*Math.cos(e),d*Math.sin(e),d*Math.cos(yaw)*Math.cos(e));camera.lookAt(0,0,0);
  const start=performance.now();renderer.render(scene,camera);const cpu=performance.now()-start;
  const gl=renderer.getContext(),error=gl.getError();if(error!==gl.NO_ERROR)throw Error("LOD: graphics error "+error);
- const row={level:active,sha256:active===null?null:admitted.family.levels[active].sha256,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,submissionCpuMs:cpu,width,height};
+ const row={level:active,view:view?{...view}:null,sha256:active===null?null:admitted.family.levels[active].sha256,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,submissionCpuMs:cpu,width,height};
  if(capture){const pixels=new Uint8Array(width*height*4);gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);if(gl.getError()!==gl.NO_ERROR)throw Error("LOD: readback failed");return {row,pixels};}
  lastRender=row;canvas.dataset.sha256=row.sha256??"";canvas.dataset.level=active===null?"":String(active);canvas.dataset.triangles=String(row.triangles);canvas.dataset.geometries=String(row.geometries);canvas.dataset.textures=String(row.textures);canvas.dataset.frame=String(++frame);
  return {row};
@@ -58,7 +58,7 @@ function stats(values){
 }
 function snapshot(){
  return {format:"foundry.lod-preview.v1",manifestSha256:admitted.manifestSha256,payloadSha256:admitted.payloadSha256,assessmentSha256:admitted.family.assessmentSha256,sourceSha256:admitted.family.sourceSha256,
-  levels:admitted.family.levels,sourceBounds:admitted.family.sourceBounds,selectionProfile:admitted.family.selection,view:readControls(),selection,active,fallback,residency:"single",texturePolicy:admitted.family.texturePolicy,render:lastRender,
+  levels:admitted.family.levels,sourceBounds:admitted.family.sourceBounds,selectionProfile:admitted.family.selection,view:lastRender?.view??null,selection,active,fallback,residency:"single",texturePolicy:admitted.family.texturePolicy,render:lastRender,
   submissionCpuMs:stats(timings),frameIntervalMs:stats(intervals),transitions,visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN",disposition:"local-preview-only"};
 }
 function refresh(){if(admitted&&active!==null)$("report").textContent=JSON.stringify(snapshot(),null,2);}
@@ -97,7 +97,7 @@ async function transition(next,view){
 }
 $("load").onclick=load;$("clear").onclick=()=>{clear();status("Family disposed.");};
 for(const id of ["manifest","files"])$(id).onchange=()=>{if(!busy){clear();status("Selection changed; load selected family.");}};
-$("export").onclick=()=>{if(!admitted||active===null||busy)return;const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)+"\n"],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="foundry-lod-preview.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$("export").onclick=()=>{if(!admitted||active===null||busy||!lastRender||lastRender.level!==active)return;const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)+"\n"],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="foundry-lod-preview.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 function loop(){
  if(stopped)return;
  try{

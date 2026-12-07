@@ -26,3 +26,15 @@ See [contract](LOD.md).
 Additional acceptance gates cover adjacent-only failure, the real Blender
 family generation path, browser manifest/asset rejection and injected
 read-failure fallback. These are added tests, not executed native results.
+
+## Executed isolated checks
+
+At 7b5d80c4a46dd861f7a023f1e70735f61d264c1c, all five committed LOD policy
+regression groups passed (113 assertions) in isolated V8 with module,
+UTF-8, SHA-256 and assertion adapters. The SHA-256 adapter was checked
+against the known SHA-256 of "abc". The LOD UI compiled with module imports
+removed. This is not native Bun, Python/AF-002, Chromium or Blender
+execution. Local container has Node 22.16.0 but no Bun or Blender, and
+GitHub DNS resolution failed. The following commit retains the tested
+policy and test bodies unchanged, binds exported camera settings to the
+actual last render, and retains the synthetic smoke family for review.
