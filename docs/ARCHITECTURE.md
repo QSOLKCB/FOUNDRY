@@ -61,3 +61,7 @@ An independent versioned skeletal admission path projects the exact geometry int
 ## AF-006 Levels of Detail
 
 Static families use fresh AF-002 comparisons of every level against the immutable original and adjacent level. AF-003 budgets and worker remain unchanged. Local manifests bind identities and measured metrics; deterministic distance hysteresis selects one resident model with a source-centred frame and fixed-camera rendered RGB transition evidence. No shared texture ownership or collision authority. See [contract](LOD.md).
+
+## AF-007 Asset SDK
+
+Versioned portable package manifests bind exact resource digests, native descriptors and receipt references. Core admission and single-resident ownership sessions have no renderer, editor or network dependency. The optional pinned Three adapter decodes verified static assets and reuses stored-affine AF-005 CPU skinning. Consumer collision and simulation are independent; package integrity is not qualification or publication approval. See [SDK contract](SDK.md).

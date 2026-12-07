@@ -5,9 +5,11 @@ const cancelled=signal=>{if(signal?.aborted)throw Error("SDK: cancelled");};
 // Only explicitly selected local Blob/File or ArrayBuffer objects are resolved.
 // No URL resolution, fetch, path concatenation or implicit search.
 export function localResolver(entries){
- const map=new Map();
+ const map=new Map();let total=0;
  for(const [path,value] of entries){
-  assert(typeof path==="string"&&!map.has(path)&&(value instanceof ArrayBuffer||value instanceof Blob),"local resource entry");
+  assert(typeof path==="string"&&/^(?:level-[0-4]\.glb|receipt-[0-9]{1,2}\.json)$/.test(path)&&!map.has(path)&&(value instanceof ArrayBuffer||value instanceof Blob),"local resource entry");
+  const size=value instanceof ArrayBuffer?value.byteLength:value.size;
+  assert(integer(size,1,path.endsWith(".glb")?48*1024*1024:LIMITS.receipt)&&map.size<LIMITS.resources&&(total+=size)<=LIMITS.packageBytes,"local resource budget");
   map.set(path,value instanceof ArrayBuffer?value.slice(0):value);
  }
  return async path=>{assert(map.has(path),"missing resource "+path);return map.get(path);};
@@ -31,8 +33,9 @@ export function receiptSubject(r,role){
 }
 export function validateReceipt(bytes,reference,manifest){
  const r=parse(bytes);
- assert(r&&r.format===reference.format&&receiptSubject(r,reference.role)===reference.subjectSha256,"receipt format/subject mismatch");
+ assert(r&&typeof r==="object"&&r.format===reference.format&&receiptSubject(r,reference.role)===reference.subjectSha256,"receipt format/subject mismatch");
  if(reference.role==="lod-assessment"){
+  assert(manifest.levels.length>1&&manifest.selection,"LOD receipt requires family");
   assert(Array.isArray(r.levels)&&r.levels.length===manifest.levels.length&&r.numericalDisposition==="PASS"&&Array.isArray(r.failedLevels)&&r.failedLevels.length===0,"LOD assessment blocked");
   const resources=new Map(manifest.resources.map(x=>[x.path,x]));
   for(const [i,l] of manifest.levels.entries()){
@@ -80,14 +83,14 @@ export async function openPackage(manifestBytes,resolve,{expectedManifestSha256,
     const descriptor=await describeAsset(bytes,level.descriptor.kind,maxTextureSize);
     assert(canonical(descriptor)===canonical(level.descriptor),"asset descriptor mismatch");
     assert(!closed,"session closed");cancelled(loadSignal);
-    const value=await adapter.load({bytes,descriptor:level.descriptor,manifest,index,ownership:owned,signal:loadSignal,maxTextureSize});
+    const value=await adapter.load({bytes,descriptor:level.descriptor,manifest,index,ownership:Object.freeze({defer:owned.defer}),signal:loadSignal,maxTextureSize});
     assert(value!==undefined&&value!==null,"adapter returned no asset");
     assert(!closed,"session closed");cancelled(loadSignal);
     let released=null;
     const handle=Object.freeze({value,index,descriptor:level.descriptor,sha256:resources.get(level.path).sha256,
-     dispose(){if(!released)released=Promise.resolve().then(()=>owned.dispose()).finally(()=>{if(active===handle)active=null;});return released;}});
+     dispose(){if(!released)released=Promise.resolve().then(()=>owned.dispose()).catch(e=>{closed=true;throw e;}).finally(()=>{if(active===handle)active=null;});return released;}});
     active=handle;return handle;
-   }catch(e){try{await owned.dispose();}catch(cleanup){throw new AggregateError([e,cleanup],"SDK: load and cleanup failed");}throw e;}
+   }catch(e){try{await owned.dispose();}catch(cleanup){closed=true;throw new AggregateError([e,cleanup],"SDK: load and cleanup failed");}throw e;}
   });
   pending=job;try{return await job;}finally{if(pending===job)pending=null;}
  }

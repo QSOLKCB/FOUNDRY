@@ -73,7 +73,8 @@ export function validateManifest(m){
   assert(record(r,["path","role","format","subjectSha256"])&&resources.get(r.path)?.kind==="receipt"&&!used.has(r.path)&&["equivalence","promotion","lod-assessment","rig-comparison"].includes(r.role)&&text(r.format,128)&&identities.has(r.subjectSha256),"receipt reference");used.add(r.path);
  }
  assert(used.size===resources.size,"unreferenced resources");
- if(m.levels.length>1)assert(m.receipts.some(r=>r.role==="lod-assessment"&&r.subjectSha256===m.sourceSha256),"LOD assessment reference required");
+ const lodReceipts=m.receipts.filter(r=>r.role==="lod-assessment");
+ assert(m.levels.length>1?lodReceipts.length===1&&lodReceipts[0].subjectSha256===m.sourceSha256:lodReceipts.length===0,"LOD assessment reference required only for family");
  return freeze(m);
 }
 export async function admitManifest(bytes,expectedSha256){
@@ -92,7 +93,7 @@ function boundsOf(points){
 // Narrow runtime subset: a single static mesh node with optional translation,
 // indexed triangles, opaque base-colour PBR and embedded image references.
 // Validate the original JSON fields before using any loader.
-function staticDescriptor(bytes,report){
+function staticDescriptor(bytes){
  const {g,start,d}=getJSON(bytes);
  assert(['materials','textures','images','samplers'].every(k=>g[k]===undefined||Array.isArray(g[k]))&&(g.scene===undefined||g.scene===0),"SDK static collections");
  assert(allowed(g,["asset","scene","scenes","nodes","meshes","materials","textures","images","samplers","buffers","bufferViews","accessors"])&&g.nodes.length===1&&g.meshes.length===1,"SDK static subset");
@@ -120,7 +121,7 @@ function staticDescriptor(bytes,report){
    for(let i=0;i<a.count;i++)for(let k=0;k<w;k++)assert(finite(a.get(i,k),-1e6,1e6),"SDK nonfinite attribute");
   }
   if(p.material!==undefined&&(g.materials[p.material]?.pbrMetallicRoughness??{}).baseColorTexture!==undefined)assert(p.attributes.TEXCOORD_0!==undefined,"SDK texture requires UV");
-  const count=ix?.count??pos.count;for(let i=0;i<count;i++){const v=ix?ix.get(i):i;for(let k=0;k<3;k++){const x=pos.get(v,k)+pivot[k];min[k]=Math.min(min[k],x);max[k]=Math.max(max[k],x);}}
+  const count=ix?.count??pos.count;assert(count>=3,"SDK empty primitive");for(let i=0;i<count;i++){const v=ix?ix.get(i):i;for(let k=0;k<3;k++){const x=pos.get(v,k)+pivot[k];min[k]=Math.min(min[k],x);max[k]=Math.max(max[k],x);}}
  }
  assert(seen.size===acc.length,"SDK unused accessor");
  const materials=(g.materials??[]).map((m,index)=>{
@@ -142,7 +143,7 @@ export async function describeAsset(bytes,kind="static",maxTextureSize=PREVIEW.d
   materials=[{index:0,baseColor:a.appearance.baseColorFactor,metallic:a.appearance.metallicFactor,roughness:a.appearance.roughnessFactor,doubleSided:a.appearance.doubleSided,baseColorTexture:null}];
   rig={joints:a.joints.map(j=>({name:j.name,parent:j.parent})),clips:a.clips.map(c=>({name:c.name,duration:c.duration,channels:c.tracks.length}))};
  }else{
-  report=inspectGLB(bytes,{maxTextureSize});const x=staticDescriptor(bytes,report);({materials,bounds,pivot}=x);
+  report=inspectGLB(bytes,{maxTextureSize});const x=staticDescriptor(bytes);({materials,bounds,pivot}=x);
   for(const [index,t] of (x.g.textures??[]).entries()){
    assert(allowed(t,["source","sampler","name"])&&integer(t.source,0,report.images.length-1)&&(t.name===undefined||typeof t.name==="string")&&(t.sampler===undefined||integer(t.sampler,0,(x.g.samplers??[]).length-1)),"SDK texture reference");
    const im=report.images[t.source];textures.push({index,image:t.source,sha256:await sha256(new Uint8Array(bytes,im.offset,im.bytes)),width:im.width,height:im.height,mime:im.mime,sampler:t.sampler===undefined?null:t.sampler});

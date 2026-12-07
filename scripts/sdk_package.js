@@ -5,7 +5,7 @@ import {resolve,dirname,basename,sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {buildPackage} from "../sdk/builder.js";
 import {LIMITS} from "../sdk/manifest.js";
-import {admitManifest as admitLOD} from "../foundry/lod-policy.js";
+import {admitManifest as admitLOD,admitLevel} from "../foundry/lod-policy.js";
 const ROOT=realpathSync(fileURLToPath(new URL("..",import.meta.url)));
 function read(path,limit){
  const fd=openSync(path,constants.O_RDONLY|constants.O_NONBLOCK);
@@ -17,19 +17,24 @@ async function main(){
  const [mode,input,output,assetId,...extra]=process.argv.slice(2);
  if(!["static","rigged","lod"].includes(mode)||!input||!output||!assetId||extra.length%2)throw Error("usage: sdk_package.js static|rigged|lod INPUT NEW-DIR ASSET-ID [RECEIPT-ROLE RECEIPT.json ...]");
  const provenance={origin:"owner-supplied local asset",author:null,licence:null,rightsStatus:"NOT REVIEWED"};
- let assets,selection=null,receipts=[];
- for(let i=0;i<extra.length;i+=2)receipts.push({role:extra[i],bytes:read(extra[i+1],LIMITS.receipt)});
+ let assets,selection=null,receipts=[],total=0;
+ if(extra.length/2>(mode==="lod"?14:15))throw Error("receipt count");
+ function bounded(path,limit){const bytes=read(path,Math.min(limit,LIMITS.packageBytes-total));total+=bytes.byteLength;return bytes;}
+ for(let i=0;i<extra.length;i+=2)receipts.push({role:extra[i],bytes:bounded(extra[i+1],LIMITS.receipt)});
  if(mode==="lod"){
   const dir=realpathSync(input),{family}=await admitLOD(read(resolve(dir,"manifest.json"),LIMITS.manifest));
-  const assessment=read(resolve(dir,"assessment.json"),LIMITS.receipt),parsed=JSON.parse(new TextDecoder().decode(assessment));
+  const assessment=bounded(resolve(dir,"assessment.json"),LIMITS.receipt),parsed=JSON.parse(new TextDecoder().decode(assessment));
   if(parsed.receiptSha256!==family.assessmentSha256||parsed.profileSha256!==family.profileSha256)throw Error("LOD assessment identity mismatch");
   receipts.unshift({role:"lod-assessment",bytes:assessment});selection=family.selection;
-  assets=family.levels.map(l=>({kind:"static",bytes:read(resolve(dir,l.asset),48*1024*1024),enterM:l.enterM,exitM:l.exitM,sampledErrorM:l.sampledErrorM,adjacentSampledErrorM:l.adjacentSampledErrorM}));
+  assets=[];
+  for(const l of family.levels){const bytes=bounded(resolve(dir,l.asset),48*1024*1024);await admitLevel(bytes,l);
+   if(l.index){const row=parsed.levels?.[l.index];if(row?.original?.equivalence?.receiptSha256!==l.originalReceiptSha256||row?.adjacent?.equivalence?.receiptSha256!==l.adjacentReceiptSha256)throw Error("LOD pair receipt identity mismatch");}
+   assets.push({kind:"static",bytes,enterM:l.enterM,exitM:l.exitM,sampledErrorM:l.sampledErrorM,adjacentSampledErrorM:l.adjacentSampledErrorM});}
   const result=await buildPackage({assetId,assets,provenance,selection,receipts});
   for(const [i,l] of family.levels.entries())if(result.manifest.resources[i].sha256!==l.sha256)throw Error("LOD asset identity mismatch");
   return publish(output,result);
  }
- assets=[{kind:mode,bytes:read(input,48*1024*1024)}];
+ assets=[{kind:mode,bytes:bounded(input,48*1024*1024)}];
  return publish(output,await buildPackage({assetId,assets,provenance,selection,receipts}));
 }
 function publish(output,result){

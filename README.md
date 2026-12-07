@@ -14,7 +14,7 @@ Polygon counts and file sizes are useful budgets, not measures of visual quality
 
 ## Development status
 
-**AF-006 — LEVELS OF DETAIL, v0.6.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 adds a bounded skeletal subset, explicit rig authoring, sampled pose comparison and local animation playback. AF-006 adds bounded static LOD generation, original/adjacent preservation gates and measured distance transitions. AF-007 onwards are roadmap targets. See [status and evidence](docs/AF-006-STATUS.md).
+**AF-007 — ASSET SDK, v0.7.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 adds a bounded skeletal subset, explicit rig authoring, sampled pose comparison and local animation playback. AF-006 adds bounded static LOD generation, original/adjacent preservation gates and measured distance transitions. AF-007 adds portable local packages, independent native runtime admission, ownership sessions and an optional Three.js adapter. AF-008 onwards are roadmap targets. See [status and evidence](docs/AF-007-STATUS.md).
 
 | Capability | Planned milestone |
 | --- | --- |
@@ -124,6 +124,10 @@ Open `/foundry/armature.html` locally or via Pages after deployment. Load the or
 ## Levels of Detail (AF-006)
 
 Generate or assess static local LOD families with `scripts/lod.py`, then load the manifest and all GLBs at `/foundry/lod.html`. Shared native coordinates, hysteretic selection, single residency and fixed-camera transition evidence. See [LOD contract](docs/LOD.md). No animated LOD or automatic family promotion.
+
+## Asset SDK (AF-007)
+
+Build a private package with `scripts/sdk_package.js`, then load its manifest and explicitly selected local resources using `sdk/runtime.js`. The optional `sdk/three.js` adapter supports the documented static and rigged subsets. Export the runtime-only closure with `scripts/sdk_bundle.py`; see [SDK contract](docs/SDK.md) and [consumer example](examples/sdk/index.html). No Blender, Bun, Python, laboratory or additional game engine is needed at runtime. No package grants approval or collision authority.
 
 ## Development documents
 
