@@ -70,7 +70,7 @@ export function validateManifest(m){
  }
  assert(Array.isArray(m.receipts)&&m.receipts.length<=15,"receipt references");
  for(const r of m.receipts){
-  assert(record(r,["path","role","format","subjectSha256"])&&resources.get(r.path)?.kind==="receipt"&&!used.has(r.path)&&["equivalence","promotion","lod-assessment","rig-comparison","other"].includes(r.role)&&text(r.format,128)&&identities.has(r.subjectSha256),"receipt reference");used.add(r.path);
+  assert(record(r,["path","role","format","subjectSha256"])&&resources.get(r.path)?.kind==="receipt"&&!used.has(r.path)&&["equivalence","promotion","lod-assessment","rig-comparison"].includes(r.role)&&text(r.format,128)&&identities.has(r.subjectSha256),"receipt reference");used.add(r.path);
  }
  assert(used.size===resources.size,"unreferenced resources");
  if(m.levels.length>1)assert(m.receipts.some(r=>r.role==="lod-assessment"&&r.subjectSha256===m.sourceSha256),"LOD assessment reference required");

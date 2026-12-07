@@ -15,6 +15,8 @@ ALLOWED = frozenset({
     "foundry/armature.html", "foundry/armature.css", "foundry/armature.js",
     "foundry/rig-format.js", "foundry/rig-author.js", "foundry/rig-pose.js",
     "foundry/lod.html", "foundry/lod.css", "foundry/lod.js", "foundry/lod-policy.js",
+    "sdk/manifest.js", "sdk/runtime.js", "sdk/builder.js", "sdk/three.js",
+    "examples/sdk/index.html", "examples/sdk/app.js", "examples/sdk/consumer.js",
     "foundry/glb.js", "foundry/profiles.js", "foundry/model.js",
     "foundry/model-bounds.js", "foundry/preview-resources.js",
     "foundry/demo.js", "foundry/catalog.js",
