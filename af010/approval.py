@@ -3,15 +3,15 @@
 from pathlib import Path
 from af008.store import canonical, digest, ident, outside, publish, publish_record, read, read_json, require, unseal
 from af009.package import identity, source_inventory
-from af009.evidence import verify_evidence, FULL
 from .distribution import verify_bytes, MAX_ARCHIVE, VERSION
-from .lifecycle import verify_lifecycle
 
 GATES=('technical','visual','intendedUse','provenance','reproducibility','resources','security','distribution')
 TAG='v'+VERSION
 
 
 def dossier(work, trust_sha, archive_sha, prepared_sha, lifecycle_sha):
+    from af009.evidence import verify_evidence, FULL
+    from .lifecycle import verify_lifecycle
     work=Path(work);who=identity()
     trust=verify_evidence(work/'trust',ident(trust_sha))
     require(trust['head']==who['head'] and trust['tree']==who['tree'] and trust['status']=='PASS'

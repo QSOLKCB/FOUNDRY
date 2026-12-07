@@ -62,3 +62,21 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'visual'):validate_review(review,body)
         del review['gates']['visual']
         with self.assertRaises(ValueError):validate_review(review,body)
+
+    def test_native_git_build_reproducible_and_excludes_non_distribution_files(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);repo=root/'repo';repo.mkdir()
+            for name,data in payload().items():
+                path=repo/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
+            private=repo/'docs/evidence/historical.json';private.parent.mkdir(parents=True);private.write_bytes(b'{}')
+            def git(*args):subprocess.run(['git',*args],cwd=repo,check=True,capture_output=True)
+            git('init');git('config','user.name','Original fixture');git('config','user.email','fixture@example.invalid')
+            git('add','.');git('commit','-m','fixture')
+            a,b=root/'first.zip',root/'second.zip'
+            ra=d.build(a,root=repo);rb=d.build(b,root=repo)
+            self.assertEqual(ra,rb);self.assertEqual(a.read_bytes(),b.read_bytes())
+            m=d.verify(a,ra['archiveSha256']);self.assertNotIn('docs/evidence/historical.json',m['files'])
+            (repo/'README.md').write_bytes(b'changed')
+            with self.assertRaises(ValueError):d.build(root/'dirty.zip',root=repo)
+            self.assertFalse((root/'dirty.zip').exists())

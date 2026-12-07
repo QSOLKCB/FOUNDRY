@@ -1,6 +1,6 @@
 # AF-007 — ASSET SDK
 
-Version 0.7.0 implementation candidate. Portable local-only packages and
+Version 1.0.0 release candidate; the asset-package.v1 wire format and legacy sdkMajor 0 discriminator remain unchanged. Portable local-only packages and
 native ES-module loading interfaces. This is not an asset certification,
 rights-review, or public release mechanism.
 
