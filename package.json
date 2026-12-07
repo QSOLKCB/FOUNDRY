@@ -1,0 +1,11 @@
+{
+  "name": "qsol-foundry",
+  "version": "0.1.0-dev",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test ./tests",
+    "inspect": "bun scripts/asset_foundry.js inspect",
+    "optimise": "bun scripts/asset_foundry.js optimise"
+  }
+}

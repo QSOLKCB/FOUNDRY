@@ -2,10 +2,10 @@
 import * as T from "three";
 import {GLTFLoader} from "../vendor/three/examples/jsm/loaders/GLTFLoader.js";
 import {inspectGLB} from "./glb.js";
-import {normaliseModel,retainOwnership} from "./model-bounds.js";
+import {fitPreview,retainOwnership} from "./model-bounds.js";
 import {resourceScope,decodeEmbedded,attachParserOwnership} from "./preview-resources.js";
 export {disposeModel} from "./model-bounds.js";
-export async function loadLocalModel(buffer,maxTextureSize){
+export async function loadLocalModel(buffer,maxTextureSize,fit){
  const report=inspectGLB(buffer,{maxTextureSize});
  const scope=resourceScope();let drain=async()=>{};
  try{
@@ -18,11 +18,11 @@ export async function loadLocalModel(buffer,maxTextureSize){
    drain=attachParserOwnership(parser,scope,bitmaps,(bitmap,mime)=>{
     const texture=new T.Texture(bitmap);texture.userData.mimeType=mime;texture.needsUpdate=true;return texture;
    });
-   return {name:"BlackSectorOwnedEmbeddedImages"};
+   return {name:"FoundryOwnedEmbeddedImages"};
   });
   const gltf=await loader.parseAsync(buffer,"");
   await drain();scope.own(gltf.scene);
-  const model=normaliseModel(gltf.scene);retainOwnership(model.group,scope);return model;
+  const model=fitPreview(gltf.scene,fit);retainOwnership(model.group,scope);return model;
  }catch(e){
   await drain();
   try{scope.dispose();}catch(cleanup){console.warn("Foundry cleanup:",cleanup);}

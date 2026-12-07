@@ -4,6 +4,7 @@ export const PREVIEW=Object.freeze({bytes:48*1024*1024,json:2*1024*1024,triangle
 // Offline inspection can describe larger sources without decoding them.
 const SOURCE_PIXELS=64*1024*1024;
 export const BUDGETS=Object.freeze(Object.fromEntries(Object.entries({
+ compact:[2000,512,2],standard:[15000,1024,4],detailed:[30000,2048,4],
  prop:[2000,512,2],machinery:[8000,1024,4],enemy:[15000,1024,4],elite:[30000,2048,4],landmark:[30000,2048,4]
 }).map(([k,[triangles,dimension,images]])=>[k,Object.freeze({triangles,dimension,images,bytes:8*1024*1024})])));
 const extensions=new Set(["KHR_materials_specular","KHR_materials_emissive_strength","EXT_texture_webp"]);
@@ -148,9 +149,25 @@ export function previewIssues(report,maxTextureSize=PREVIEW.dimension){
  if(report.images.some(i=>Math.max(i.width,i.height)>maxTextureSize))issues.push("device texture dimension");
  return issues;
 }
+export const BUDGET_LIMITS=Object.freeze({triangles:30000,dimension:2048,images:4,bytes:8*1024*1024});
+export function admitBudget(value){
+ if(typeof value==="string"){
+  if(!Object.hasOwn(BUDGETS,value))throw RangeError("unknown asset profile");
+  return BUDGETS[value];
+ }
+ if(!value||Object.getPrototypeOf(value)!==Object.prototype)throw TypeError("budget must be a plain record");
+ const keys=Object.keys(BUDGET_LIMITS),descriptors=Object.getOwnPropertyDescriptors(value);
+ if(Reflect.ownKeys(value).length!==keys.length||keys.some(k=>!Object.hasOwn(descriptors[k]??{},"value")))throw TypeError("budget fields");
+ const budget={};
+ for(const k of keys){
+  const v=descriptors[k].value;
+  if(!int(v,k==="images"?0:1,BUDGET_LIMITS[k]))throw RangeError("budget "+k);
+  budget[k]=v;
+ }
+ return Object.freeze(budget);
+}
 export function budgetIssues(report,category){
- if(!Object.hasOwn(BUDGETS,category))throw RangeError("unknown asset category");
- const b=BUDGETS[category],issues=[];
+ const b=admitBudget(category),issues=[];
  if(report.bytes>b.bytes)issues.push("file bytes");
  if(report.triangles>b.triangles)issues.push("triangles");
  if(report.images.length>b.images)issues.push("image count");

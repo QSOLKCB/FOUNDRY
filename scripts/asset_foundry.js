@@ -6,36 +6,44 @@ import {createHash} from "node:crypto";
 import {spawnSync} from "node:child_process";
 import {resolve,dirname,join} from "node:path";
 import {fileURLToPath} from "node:url";
-import {inspectGLB,budgetIssues,runtimeIssues,previewIssues,BUDGETS,PREVIEW} from "../foundry/glb.js";
+import {inspectGLB,admitBudget,budgetIssues,runtimeIssues,previewIssues,BUDGETS,PREVIEW} from "../foundry/glb.js";
 const root=fileURLToPath(new URL("../",import.meta.url));
-function read(path,category,sourceOnly=true){
+function read(path,profile,sourceOnly=true){
  const st=statSync(path);if(!st.isFile()||st.size>PREVIEW.bytes)throw Error("not a bounded GLB file");
  const data=readFileSync(path),buffer=data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength);
  const report={...inspectGLB(buffer,{sourceOnly}),sha256:createHash("sha256").update(data).digest("hex")};
- return {...report,category,previewIssues:previewIssues(report),budgetIssues:budgetIssues(report,category),runtimeIssues:runtimeIssues(report,category,null),disposition:"local-only"};
+ return {format:"foundry.asset-inspection.v1",...report,profile,previewIssues:previewIssues(report),budgetIssues:budgetIssues(report,profile.budget),runtimeIssues:runtimeIssues(report,profile.budget,null),equivalence:"NOT RUN",disposition:"local-only"};
 }
 function main(args){
- const [mode,input,outputOrCategory,categoryArg]=args;
- const category=mode==="inspect"?outputOrCategory:categoryArg;
- if(!input||!Object.hasOwn(BUDGETS,category)||!["inspect","optimise"].includes(mode)||args.length!==(mode==="inspect"?3:4))throw Error("usage: inspect INPUT CATEGORY | optimise INPUT OUTPUT CATEGORY");
- const source=resolve(input),before=read(source,category);
+ const [mode,input,outputOrProfile,profileArg]=args;
+ const selector=mode==="inspect"?outputOrProfile:profileArg;
+ if(!input||!selector||!["inspect","optimise"].includes(mode)||args.length!==(mode==="inspect"?3:4))throw Error("usage: inspect INPUT PRESET|PROFILE.json | optimise INPUT OUTPUT PRESET|PROFILE.json");
+ const preset=Object.hasOwn(BUDGETS,selector);
+ if(!preset&&!selector.endsWith(".json"))throw Error("unknown profile; use preset or budget JSON file");
+ let definition=selector;
+ if(!preset){
+  const st=statSync(selector);if(!st.isFile()||st.size>4096)throw Error("budget profile file must be <= 4096 bytes");
+  definition=JSON.parse(readFileSync(selector,"utf8"));
+ }
+ const profile={format:"foundry.budget-profile.v1",name:preset?selector:"custom",budget:admitBudget(definition)};
+ const source=resolve(input),before=read(source,profile);
  if(mode==="inspect"){console.log(JSON.stringify(before,null,2));return;}
- const output=resolve(outputOrCategory);
+ const output=resolve(outputOrProfile);
  if(!output.toLowerCase().endsWith(".glb")||existsSync(output)||source===output)throw Error("output must be a new .glb path");
  const pending=output.slice(0,-4)+".pending.glb",receipt=pending+".json";
  if(existsSync(pending)||existsSync(receipt))throw Error("pending candidate already exists");
- const temp=mkdtempSync(join(dirname(output),".foundry-")),candidate=join(temp,"candidate.glb"),budget=BUDGETS[category];
+ const temp=mkdtempSync(join(dirname(output),".foundry-")),candidate=join(temp,"candidate.glb"),budget=profile.budget;
  try{
   const version=spawnSync("blender",["--version"],{encoding:"utf8",timeout:10000});
   if(version.error||version.status!==0)throw Error("Blender CLI unavailable; install locally or inspect without optimisation");
   const result=spawnSync("blender",["--background","--factory-startup","--disable-autoexec","--python-exit-code","1","--python",join(root,"scripts/foundry_blender.py"),"--",source,candidate,String(budget.triangles),String(budget.dimension)],{stdio:["ignore","inherit","inherit"],timeout:600000});
   if(result.error||result.status!==0)throw Error("Blender optimisation failed: "+(result.error?.message??result.status));
-  const after=read(candidate,category,false);
+  const after=read(candidate,profile,false);
   if(after.budgetIssues.length)throw Error("output budget rejected: "+after.budgetIssues.join(", "));
-  if(read(source,category).sha256!==before.sha256)throw Error("source changed during optimisation");
+  if(read(source,profile).sha256!==before.sha256)throw Error("source changed during optimisation");
   // No equivalence is claimed. Only a clearly quarantined local candidate
   // is retained; the requested final output is never created by optimise.
-  const record={format:"blacksector.optimisation.v2",tool:version.stdout.split("\n")[0],before,after,pending,requestedOutput:output,equivalence:"NOT RUN",disposition:"UNREVIEWED — not admitted or published; visual/geometric equivalence and redistribution review required"};
+  const record={format:"foundry.optimisation.v1",tool:version.stdout.split("\n")[0],settings:{backend:"blender",triangles:budget.triangles,dimension:budget.dimension,decimationMargin:.94},before,after,pending,requestedOutput:output,equivalence:"NOT RUN",disposition:"UNREVIEWED — not admitted or published; visual/geometric equivalence and redistribution review required"};
   linkSync(candidate,pending);
   try{writeFileSync(receipt,JSON.stringify(record,null,2)+"\n",{flag:"wx"});}catch(e){unlinkSync(pending);throw e;}
   console.log(JSON.stringify(record,null,2));
