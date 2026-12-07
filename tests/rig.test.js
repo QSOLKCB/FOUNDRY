@@ -192,3 +192,59 @@ test("SLERP keeps tiny rotations when dot rounds to one and respects shortest ar
  const b=admitRig(authorRig(s));
  expect(compareRig(a,b,{...DEFAULT_RIG_PROFILE,jointDeg:0,normalDeg:0,positionM:0}).numericalDisposition).toBe("PASS");
 });
+
+test("scaled stored JSON quaternions reject instead of hiding a non-rigid transform",()=>{
+ const spec=hingeSpec();spec.positions=spec.positions.map(([x,y,z])=>[x*1000,y*500,z]);
+ spec.joints[0].q=[0,0,Math.SQRT1_2,Math.SQRT1_2];
+ const source=admitRig(authorRig(spec)),scaled=spec.joints[0].q.map(v=>v*1.000009);
+ const g=JSON.parse(JSON.stringify(source.sourceJSON));
+ g.nodes[1].rotation=scaled;
+ expect(()=>admitRig(packGLB(g,source.sourceBIN))).toThrow("unit quaternion");
+ spec.joints[0].q=scaled;
+ expect(()=>authorRig(spec)).toThrow("unit quaternion");
+ // Float32-sized drift is not admissible in a JSON node transform either.
+ g.nodes[1].rotation=[0,0,Math.fround(Math.SQRT1_2),Math.fround(Math.SQRT1_2)];
+ expect(()=>admitRig(packGLB(g,source.sourceBIN))).toThrow("unit quaternion");
+ const copy=admitRig(repackRig(source));
+ expect(copy.sourceJSON.nodes[1].rotation).toEqual(source.sourceJSON.nodes[1].rotation);
+ expect(compareRig(source,copy,{...DEFAULT_RIG_PROFILE,positionM:0,jointDeg:0,normalDeg:0}).numericalDisposition).toBe("PASS");
+ // Independent raw matrix formula: a norm-scaled 90-degree rotation
+ // changes the stored transform at large coordinates.
+ const z=scaled[2],w=scaled[3],x=250,y=1000;
+ const delta=Math.hypot((1-2*z*z)*x-2*z*w*y+y,2*z*w*x+(1-2*z*z)*y-x);
+ expect(delta>.02).toBe(true);
+});
+test("rotation accessor rounding accepts Float32 unit keys but rejects magnitude drift",()=>{
+ const a=fixture(),q=a.clips[0].tracks[1].values[1];
+ expect(Math.hypot(...q)).toBeCloseTo(1,14);
+ for(const scale of [1.000009,.999991]){
+  const spec=hingeSpec();spec.clips[0].tracks[1].values[1]=[0,0,Math.SQRT1_2*scale,Math.SQRT1_2*scale];
+  expect(()=>authorRig(spec)).toThrow("unit quaternion");
+  expect(()=>admitRig(corrupt((g,d)=>{
+   const offset=at(g,g.animations[0].samplers[1].output)+16;
+   d.setFloat32(offset+8,Math.SQRT1_2*scale,true);d.setFloat32(offset+12,Math.SQRT1_2*scale,true);
+  }))).toThrow("unit quaternion");
+ }
+ expect(compareRig(a,admitRig(repackRig(a))).numericalDisposition).toBe("PASS");
+});
+test("optional exported object names require strings and preserve valid supplied values",()=>{
+ const objects=[
+  [g=>g.nodes[0],"mesh node"],[g=>g.meshes[0],"mesh"],[g=>g.scenes[0],"scene"],
+  [g=>g.skins[0],"skin"],[g=>g.materials[0],"material"]
+ ];
+ for(const [select,label] of objects){
+  for(const value of [7,null,false,{},[]])expect(()=>admitRig(corrupt(g=>{select(g).name=value;}))).toThrow(label+" name must be a string");
+  for(const value of ["","Original model – 01"]){
+   const a=admitRig(corrupt(g=>{select(g).name=value;})),b=admitRig(repackRig(a));
+   expect(select(b.sourceJSON).name).toBe(value);
+   expect(compareRig(a,b).numericalDisposition).toBe("PASS");
+  }
+  const omitted=admitRig(corrupt(g=>{delete select(g).name;}));
+  expect(select(admitRig(repackRig(omitted)).sourceJSON).name).toBe(undefined);
+ }
+ for(const key of ["generator","copyright"]){
+  for(const value of [7,null,{}])expect(()=>admitRig(corrupt(g=>{g.asset[key]=value;}))).toThrow("asset metadata must be strings");
+  const a=admitRig(corrupt(g=>{g.asset[key]="Original metadata";}));
+  expect(admitRig(repackRig(a)).sourceJSON.asset[key]).toBe("Original metadata");
+ }
+});

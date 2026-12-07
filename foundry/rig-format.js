@@ -11,8 +11,23 @@ const fields=(o,allowed,needed=[])=>o&&typeof o==="object"&&!Array.isArray(o)&&O
 const list=(v,lo,hi,m)=>{requireRig(Array.isArray(v)&&integer(v.length,lo,hi),m);return v;};
 const get=(a,i,m)=>{requireRig(integer(i,0,a.length-1),m);return a[i];};
 const name=v=>typeof v==="string"&&/^[A-Za-z0-9_. -]{1,64}$/.test(v);
+// Optional descriptive names are glTF strings, not joint identifiers.
+const optionalString=v=>v===undefined||typeof v==="string";
 export const identity=[0,0,0,1];
-export function qnorm(q){const n=Math.hypot(...q);requireRig(Math.abs(n-1)<=1e-5,"unit quaternion");return q.map(x=>x/n);}
+// JSON node transforms are stored as doubles and used directly by the loader.
+// Only double rounding is admissible; accepting Float32-sized drift here
+// would silently change the exported transform during numerical evaluation.
+// Rotation accessor keys are Float32, so allow only their rounding envelope.
+const JSON_QUATERNION_ROUNDING=8*Number.EPSILON;
+const FLOAT32_QUATERNION_ROUNDING=2**-24+JSON_QUATERNION_ROUNDING;
+function unitQuaternion(q,tolerance){
+ requireRig(vector(q,4,-1,1),"unit quaternion");
+ const n=Math.hypot(...q);
+ requireRig(Math.abs(n-1)<=tolerance,"unit quaternion");
+ return q.map(x=>x/n);
+}
+export function qnorm(q){return unitQuaternion(q,JSON_QUATERNION_ROUNDING);}
+function keyQuaternion(q){return unitQuaternion(q,FLOAT32_QUATERNION_ROUNDING);}
 export function qmul(a,b){
  const [x,y,z,w]=a,[u,v,s,t]=b;
  return [w*u+x*t+y*s-z*v,w*v-x*s+y*t+z*u,w*s+x*v-y*u+z*t,w*t-x*u-y*v-z*s];
@@ -66,15 +81,19 @@ export function admitRig(buffer){
  const {g,d,start,bin}=unpack(buffer);
  requireRig(fields(g,["asset","scene","scenes","nodes","meshes","skins","animations","buffers","bufferViews","accessors","materials"],["asset","scenes","nodes","meshes","skins","animations","buffers","bufferViews","accessors","materials"]),"unsupported top-level feature");
  requireRig(fields(g.asset,["version","generator","copyright"],["version"])&&g.asset.version==="2.0","asset version");
+ requireRig(optionalString(g.asset.generator)&&optionalString(g.asset.copyright),"asset metadata must be strings");
  requireRig(g.scene===undefined||g.scene===0,"scene index");
  const nodes=list(g.nodes,2,RIG_LIMITS.joints+1,"node count"),skin=list(g.skins,1,1,"skin count")[0],mesh=list(g.meshes,1,1,"mesh count")[0];
  requireRig(fields(skin,["name","joints","skeleton","inverseBindMatrices"],["joints","skeleton","inverseBindMatrices"]),"skin fields");
+ requireRig(optionalString(skin.name),"skin name must be a string");
  const jointIds=list(skin.joints,1,RIG_LIMITS.joints,"joint count");
  requireRig(jointIds.length===nodes.length-1&&new Set(jointIds).size===jointIds.length&&jointIds.every(i=>integer(i,0,nodes.length-1))&&skin.skeleton===jointIds[0],"joint list / skeleton root");
  const meshId=nodes.findIndex((_,i)=>!jointIds.includes(i)),meshNode=nodes[meshId];
  requireRig(fields(meshNode,["name","mesh","skin"],["mesh","skin"])&&meshNode.mesh===0&&meshNode.skin===0,"identity mesh node required");
+ requireRig(optionalString(meshNode.name),"mesh node name must be a string");
  const scene=list(g.scenes,1,1,"scene count")[0];
  requireRig(fields(scene,["name","nodes"],["nodes"])&&Array.isArray(scene.nodes)&&scene.nodes.length===2&&new Set(scene.nodes).size===2&&scene.nodes.includes(meshId)&&scene.nodes.includes(jointIds[0]),"scene roots");
+ requireRig(optionalString(scene.name),"scene name must be a string");
  const parents=new Map(),jointNames=new Set(),joints=[];
  for(let i=0;i<jointIds.length;i++){
   const id=jointIds[i],n=nodes[id];
@@ -91,10 +110,12 @@ export function admitRig(buffer){
   }
  }
  requireRig(fields(mesh,["name","primitives"],["primitives"]),"mesh fields");
+ requireRig(optionalString(mesh.name),"mesh name must be a string");
  const prim=list(mesh.primitives,1,1,"one primitive required")[0];
  requireRig(fields(prim,["attributes","indices","material","mode"],["attributes","material"])&&(prim.mode===undefined?4:prim.mode)===4&&prim.material===0&&fields(prim.attributes,["POSITION","NORMAL","JOINTS_0","WEIGHTS_0"],["POSITION","JOINTS_0","WEIGHTS_0"]),"primitive subset");
  const material=list(g.materials,1,1,"one material")[0];
  requireRig(fields(material,["name","pbrMetallicRoughness","doubleSided"],["pbrMetallicRoughness"])&&(material.doubleSided===undefined||typeof material.doubleSided==="boolean"),"solid material only");
+ requireRig(optionalString(material.name),"material name must be a string");
  const pbr=material.pbrMetallicRoughness;
  requireRig(fields(pbr,["baseColorFactor","metallicFactor","roughnessFactor"]),"opaque PBR material");
  const appearance={
@@ -173,7 +194,7 @@ export function admitRig(buffer){
    keys+=times.length;requireRig(keys<=RIG_LIMITS.keys&&times.length>=2&&times[0]===0&&times.every((v,i)=>finite(v,0,RIG_LIMITS.duration)&&(i===0||v>times[i-1])),"clip timing/key budget");
    const values=read(s.output,path==="translation"?"VEC3":"VEC4",[5126],RIG_LIMITS.keys,times.length);
    requireRig(values.every(v=>vector(v,path==="translation"?3:4,path==="translation"?-1000:-1,path==="translation"?1000:1)),"animation value range");
-   duration=Math.max(duration,times.at(-1));tracks.push({joint,path,times,values:path==="rotation"?values.map(qnorm):values});
+   duration=Math.max(duration,times.at(-1));tracks.push({joint,path,times,values:path==="rotation"?values.map(keyQuaternion):values});
   }
   requireRig(tracks.every(t=>t.times.at(-1)===duration),"all channels must span clip");
   clips.push({name:a.name,duration,tracks});

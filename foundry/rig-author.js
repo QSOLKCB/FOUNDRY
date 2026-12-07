@@ -6,6 +6,8 @@ export function authorRig(spec){
  const {joints,positions,indices,normals,jointIndices,weights,appearance,clips}=spec;
  requireRig(Array.isArray(joints)&&integer(joints.length,1,RIG_LIMITS.joints)&&joints.every((j,i)=>f(j,["name","parent","t","q"])&&typeof j.name==="string"&&j.name.length<=64&&(i===0?j.parent===-1:integer(j.parent,0,i-1))&&vector(j.t,3)&&vector(j.q,4,-1,1)),"author joints");
  requireRig(Array.isArray(positions)&&integer(positions.length,3,RIG_LIMITS.vertices)&&positions.every(v=>vector(v,3)),"author positions");
+ // Authoring accepts only rigid JSON rotations, before Float32 encoding.
+ for(const j of joints)qnorm(j.q);
  const n=positions.length;
  requireRig(Array.isArray(indices)&&integer(indices.length,3,RIG_LIMITS.triangles*3)&&indices.length%3===0&&indices.every(i=>integer(i,0,n-1)),"author indices");
  requireRig(normals===null||Array.isArray(normals)&&normals.length===n&&normals.every(v=>vector(v,3,-1,1)),"author normals");
@@ -18,6 +20,7 @@ export function authorRig(spec){
   for(const t of c.tracks){
    requireRig(++channels<=RIG_LIMITS.channels&&f(t,["joint","path","times","values"])&&integer(t.joint,0,joints.length-1)&&["rotation","translation"].includes(t.path)&&Array.isArray(t.times)&&integer(t.times.length,2,RIG_LIMITS.keys)&&Array.isArray(t.values)&&t.values.length===t.times.length,"author track");
    keys+=t.times.length;requireRig(keys<=RIG_LIMITS.keys&&t.times.every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=RIG_LIMITS.duration)&&t.values.every(v=>vector(v,t.path==="rotation"?4:3)),"author keys");
+   if(t.path==="rotation")for(const q of t.values)qnorm(q);
   }
  }
  const g={asset:{version:"2.0",generator:"FOUNDRY AF-005 explicit author"},scene:0,scenes:[{nodes:[0,1]}],nodes:[{mesh:0,skin:0}],meshes:[{primitives:[]}],skins:[],animations:[],buffers:[],bufferViews:[],accessors:[],materials:[{pbrMetallicRoughness:{baseColorFactor:appearance.baseColorFactor,metallicFactor:appearance.metallicFactor,roughnessFactor:appearance.roughnessFactor},doubleSided:appearance.doubleSided}]};

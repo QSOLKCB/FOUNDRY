@@ -9,7 +9,13 @@ The preview alone uses a fixed rest-pose display transform.
 
 One identity mesh node, one triangle primitive, one skin with a connected
 parent-first named joint hierarchy, separate mesh and skeleton roots. Rigid
-joint translations and unit quaternions only; no scale, matrix transforms,
+joint translations and unit quaternions only. JSON node rotations must be
+unit length within eight double-precision epsilons; Float32 rotation keys
+allow only their rounding envelope (2^-24 plus that double tolerance).
+Authoring validates unit quaternions before encoding. Invalid magnitude
+is rejected, not repaired in the original or exported bytes. Optional
+mesh-node, mesh, scene, skin and material names and asset metadata must
+be strings when supplied; omitted fields remain valid. No scale, matrix transforms,
 morphs, compressed/external resources or cameras. Up to 32 joints, four
 influences per vertex, finite Float32 weights summing to one within 1e-5,
 weights normalized within that admitted rounding tolerance during evaluation,
@@ -58,8 +64,9 @@ Outputs are new files outside the checkout; originals remain unchanged.
 Roundtrip repacks the admitted JSON and binary, then re-admits and compares.
 Comparison reports bind source/candidate bytes, profile, implementation
 digests, runtime and SHA-256 of the compact JS JSON receipt before its seal.
-Algorithm identity `foundry.af005.cpu-rigid-lbs.v3` distinguishes corrected
-stored-bind, angular and spherical interpolation evaluation from earlier receipts. Recompute old
+Algorithm identity `foundry.af005.cpu-rigid-lbs.v4` distinguishes corrected
+stored-bind, angular and spherical interpolation evaluation, and the
+precision-specific quaternion admission contract, from earlier receipts. Recompute old
 numerical evidence before relying on it. Exit 0 numerical PASS, 2 FAIL/NOT RUN, 1 processing error. This is not
 authentication, promotion, or a general-purpose glTF exporter.
 

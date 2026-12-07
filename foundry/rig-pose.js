@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {RIG_LIMITS,requireRig,finite,vector,worlds,rotate,add,sub} from "./rig-format.js";
-export const RIG_POSE_ALGORITHM="foundry.af005.cpu-rigid-lbs.v3";
+export const RIG_POSE_ALGORITHM="foundry.af005.cpu-rigid-lbs.v4";
 // glTF stores MAT4 column-major. Directions use w=0, positions use w=1.
 function bindVector(m,p,w){
  const [x,y,z]=p;

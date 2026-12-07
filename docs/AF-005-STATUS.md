@@ -84,3 +84,18 @@ interpolation with chord-derived angle and stable sinc weights,
 including near-identity rotations. Algorithm identity advances to v3.
 Added regression fixtures for both findings, analytic planar rotation
 and near-identity/sign-equivalent motion. Native validation pending.
+
+## Third review correction
+
+At dfaf3592482e99127819e5d0c13b25d44fcc6db1, isolated V8 reproduction confirmed that
+a JSON root quaternion with norm 1.000009 was admitted and compared PASS
+with only 1.1368683772161603e-12 m reported deformation, despite retaining
+the scaled quaternion in the exported JSON. Numeric mesh-node, mesh, scene,
+skin and material names were also admitted and compared PASS.
+Tightened JSON quaternion admission to eight double-precision epsilons,
+separately allowing only the Float32 key rounding envelope. Authoring
+validates unit rotations before encoding. Explicit non-string optional
+names and asset metadata now reject; valid strings and omitted fields
+roundtrip unchanged. Algorithm identity advances to v4. Added targeted
+large-coordinate, Float32 and optional-name regressions. Native validation
+pending; no static admission, security policy or dependency changes.
