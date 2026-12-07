@@ -21,12 +21,12 @@ export function validateFamily(m){
  require(Array.isArray(m.levels)&&m.levels.length>=2&&m.levels.length<=5,"level count");
  const seen=new Set();
  for(const [i,l] of m.levels.entries()){
-  const common=["index","sha256","metrics","asset","sampledErrorM","enterM","exitM"];
+  const common=["index","sha256","metrics","asset","sampledErrorM","adjacentSampledErrorM","enterM","exitM"];
   require(fields(l,i?[...common,"originalReceiptSha256","adjacentReceiptSha256"]:common)&&l.index===i&&l.asset==="level-"+i+".glb"&&hash(l.sha256)&&!seen.has(l.sha256),"level identity/path");
   seen.add(l.sha256);
   require(fields(l.metrics,keys)&&keys.every(k=>int(l.metrics[k],["triangles","vertices","bytes","primitives","bufferViewBytes"].includes(k)?1:0,(i?reduced:limits)[k])),"level resource limits");
-  require(finite(l.sampledErrorM,0,m.selection.maxSurfaceErrorM),"sampled error limit");
-  if(!i){require(l.sha256===m.sourceSha256&&l.enterM===null&&l.exitM===null&&l.sampledErrorM===0,"source identity");continue;}
+  require(finite(l.sampledErrorM,0,m.selection.maxSurfaceErrorM)&&finite(l.adjacentSampledErrorM,0,m.selection.maxSurfaceErrorM),"sampled error limit");
+  if(!i){require(l.sha256===m.sourceSha256&&l.enterM===null&&l.exitM===null&&l.sampledErrorM===0&&l.adjacentSampledErrorM===0,"source identity");continue;}
   const p=m.levels[i-1];
   require(hash(l.originalReceiptSha256)&&hash(l.adjacentReceiptSha256)&&finite(l.enterM,.001,1e6)&&finite(l.exitM,.001,1e6)&&l.exitM<l.enterM&&(i===1||l.exitM>p.enterM),"transition bands/receipts");
   require(l.metrics.triangles<p.metrics.triangles&&keys.every(k=>l.metrics[k]<=p.metrics[k]),"nonmonotonic level metrics");
@@ -47,9 +47,14 @@ export function initialSelection(){return {level:0,dwell:0};}
 export function selectLOD(family,state,distanceM,ceiling=family.selection.maxSurfaceErrorM){
  require(finite(distanceM,0,1e6)&&finite(ceiling,0,family.selection.maxSurfaceErrorM)&&state&&int(state.level,0,family.levels.length-1)&&int(state.dwell,0,120),"selection input");
  const current=family.levels[state.level],next=family.levels[state.level+1],dwell=Math.min(120,state.dwell+1);
+ const allowed=l=>l.sampledErrorM<=ceiling&&l.adjacentSampledErrorM<=ceiling;
+ // Tightening the error ceiling can invalidate a whole prefix. Return to
+ // the original immediately rather than transiently selecting a forbidden
+ // intermediate level. Normal distance-driven switches are adjacent/dwelled.
+ if(state.level>0&&family.levels.slice(1,state.level+1).some(l=>!allowed(l)))return {level:0,dwell:0};
  if(dwell<family.selection.minDwellFrames)return {level:state.level,dwell};
- if(state.level>0&&(distanceM<=current.exitM||current.sampledErrorM>ceiling))return {level:state.level-1,dwell:0};
- if(next&&distanceM>=next.enterM&&next.sampledErrorM<=ceiling)return {level:state.level+1,dwell:0};
+ if(state.level>0&&distanceM<=current.exitM)return {level:state.level-1,dwell:0};
+ if(next&&distanceM>=next.enterM&&allowed(next))return {level:state.level+1,dwell:0};
  return {level:state.level,dwell};
 }
 export function assetMetrics(buffer,report){

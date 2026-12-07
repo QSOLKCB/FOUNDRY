@@ -102,12 +102,14 @@ def evaluate(source, output, plan, profile, candidates=None):
     decoded = decode_admitted(a,ar)
     lo,hi = decoded['triangles'].min(axis=(0,1)),decoded['triangles'].max(axis=(0,1))
     source_bounds = {'min':lo.tolist(),'max':hi.tolist(),'dimensions':(hi-lo).tolist()}
+    if not all(number(x,-1e7,1e7) for x in (*source_bounds['min'],*source_bounds['max'])) or max(source_bounds['dimensions'])<1e-6:
+        raise ValueError('LOD source bounds outside preview domain')
     del decoded
     impl = implementation()
     exe, backend = e.blender_info() if candidates is None else (None, {'backend':'existing local candidates'})
     out = e.new_directory(output)
     rows = [{'index':0,'sha256':digest(a),'metrics':am,'asset':'level-0.glb',
-             'sampledErrorM':0.,'enterM':None,'exitM':None}]
+             'sampledErrorM':0.,'adjacentSampledErrorM':0.,'enterM':None,'exitM':None}]
     e.publish(out/'level-0.glb', a)
     previous, pr, pm = a, ar, am
     failures = []
@@ -139,7 +141,7 @@ def evaluate(source, output, plan, profile, candidates=None):
                 issues.append('LOD surface error tolerance')
             eligible = not issues and all(e.numerical_pass(x['equivalence']) for x in (original,adjacent))
             row.update(sha256=digest(b),metrics=bm,original=original,adjacent=adjacent,
-                       budgetIssues=issues,eligible=eligible,sampledErrorM=errors[0])
+                       budgetIssues=issues,eligible=eligible,sampledErrorM=errors[0],adjacentSampledErrorM=errors[1])
             path = f'level-{i}.glb' if eligible else f'rejected-{i}.glb'
             e.publish(out/path,b); row['asset']=path
             if candidates is not None and digest(read_bounded(candidates[i-1]))!=digest(b):
@@ -147,7 +149,7 @@ def evaluate(source, output, plan, profile, candidates=None):
             if not eligible: failures.append(i)
             previous,pr,pm=b,br,bm
         except (OSError,ValueError,RuntimeError,subprocess.SubprocessError) as error:
-            row.update(eligible=False,error=type(error).__name__,reason=str(error)[:256])
+            row.update(eligible=False,error=type(error).__name__)
             failures.append(i)
             rows.append(row)
             break # no fabricated adjacency after missing level
@@ -167,7 +169,7 @@ def evaluate(source, output, plan, profile, candidates=None):
         'visualReview':'NOT RUN','intendedUseReview':'NOT RUN','redistributionReview':'NOT RUN','disposition':'LOCAL ONLY'})
     e.publish(out/'assessment.json',canonical(report)+b'\n')
     if passed:
-        levels=[{k:row[k] for k in ('index','sha256','metrics','asset','sampledErrorM','enterM','exitM')} for row in rows]
+        levels=[{k:row[k] for k in ('index','sha256','metrics','asset','sampledErrorM','adjacentSampledErrorM','enterM','exitM')} for row in rows]
         for i in range(1,len(levels)):
             levels[i]['originalReceiptSha256']=rows[i]['original']['equivalence']['receiptSha256']
             levels[i]['adjacentReceiptSha256']=rows[i]['adjacent']['equivalence']['receiptSha256']

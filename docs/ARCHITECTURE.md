@@ -57,3 +57,7 @@ The comparison page uses one pinned renderer, two panes with one camera and comm
 ## AF-005 The Armature
 
 An independent versioned skeletal admission path projects the exact geometry into unchanged static admission, validates a bounded rigid hierarchy, inverse binds, influences and clips, then uses a renderer-independent CPU pose evaluator for comparison and browser playback. Explicit native authoring and local GLB roundtrip; one resident model, no animation promotion or consumer authority change. See [contract](ARMATURE.md).
+
+## AF-006 Levels of Detail
+
+Static families use fresh AF-002 comparisons of every level against the immutable original and adjacent level. AF-003 budgets and worker remain unchanged. Local manifests bind identities and measured metrics; deterministic distance hysteresis selects one resident model with a source-centred frame and fixed-camera rendered RGB transition evidence. No shared texture ownership or collision authority. See [contract](LOD.md).

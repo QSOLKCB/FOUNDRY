@@ -75,7 +75,7 @@ async function load(){
   const b=admitted.family.sourceBounds,span=Math.max(...b.dimensions),scale=2/span;
   display={scale,offset:b.min.map((v,i)=>-(v+b.max[i])/2*scale)};
   $("distance").value=String(Math.max(.001,Math.min(1e6,span*2)));$("ceiling").max=String(admitted.family.selection.maxSurfaceErrorM);$("ceiling").value=$("ceiling").max;
-  await decode(0);status("Verified local family · LOD0 resident");
+  await decode(0);render(readControls());status("Verified local family · LOD0 resident");
  }catch(e){clear();status(String(e.message??e));}
  finally{busy=false;sync();refresh();}
 }
@@ -88,10 +88,10 @@ async function transition(next,view){
   const after=render(view,true,before.row);
   const row={from:previous,to:next,distanceM:view.distance,yaw:view.yaw,elevation:view.elevation,before:before.row,after:after.row,difference:pixelDifference(before.pixels,after.pixels),elapsedMs:performance.now()-start};
   transitions.push(row);if(transitions.length>64)transitions.shift();
-  selection={level:next,dwell:0};status("LOD"+next+" resident · measured fixed-camera transition");
+  selection={level:next,dwell:0};render(view);status("LOD"+next+" resident · measured fixed-camera transition");
  }catch(e){
   dispose();fallback=true;
-  try{if(!stopped){await decode(0);selection=initialSelection();status("Transition failed; LOD0 fallback held: "+String(e.message??e));}}
+  try{if(!stopped){await decode(0);selection=initialSelection();render(view);transitions.push({from:previous,to:0,attempted:next,distanceM:view.distance,status:"FALLBACK",reason:String(e.message??e).slice(0,256)});if(transitions.length>64)transitions.shift();status("Transition failed; LOD0 fallback held: "+String(e.message??e));}}
   catch(f){clear();status("Fallback failed: "+String(f.message??f));}
  }finally{busy=false;sync();refresh();}
 }
