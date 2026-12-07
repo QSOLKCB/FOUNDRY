@@ -36,6 +36,7 @@ jobs:
           bun test ./tests
           bun scripts/trust_inspect.js 20
           python scripts/trust.py package "$RUNNER_TEMP/foundry-public"
+          python scripts/release.py build "$RUNNER_TEMP/foundry-1.0.0.zip"
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -71,6 +72,9 @@ jobs:
         run: |
           uv run --no-project --with playwright==1.56.0 python scripts/smoke_sdk.py --evidence "${{ runner.temp }}/af007-browser"
           cat "${{ runner.temp }}/af007-browser/af007-browser.json"
+      - name: AF-010 detached standalone distribution
+        run: |
+          uv run --no-project --with playwright==1.56.0 python scripts/smoke_distribution.py --evidence "${{ runner.temp }}/af010-distribution"
   blender-cli:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

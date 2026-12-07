@@ -2,7 +2,7 @@
 // Portable local contract. No renderer, filesystem, network or editor.
 import {inspectGLB,PREVIEW} from "../foundry/glb.js";
 import {admitRig} from "../foundry/rig-format.js";
-export const SDK_VERSION="0.7.0";
+export const SDK_VERSION="1.0.0";
 export const MANIFEST_FORMAT="foundry.asset-package.v1";
 export const LIMITS=Object.freeze({manifest:1024*1024,receipt:2*1024*1024,packageBytes:128*1024*1024,resources:20});
 export const assert=(ok,message)=>{if(!ok)throw Error("SDK: "+message);};

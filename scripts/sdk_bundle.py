@@ -28,7 +28,7 @@ def bundle(output, three=False):
         data=source.read_bytes()
         with dest.open("xb") as f:f.write(data)
         inventory[name]={"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()}
-    record={"format":"foundry.sdk-runtime-bundle.v1","sdkVersion":"0.7.0","adapter":"three-r180" if three else None,"files":inventory}
+    record={"format":"foundry.sdk-runtime-bundle.v1","sdkVersion":"1.0.0","adapter":"three-r180" if three else None,"files":inventory}
     payload=json.dumps(record,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()
     record["payloadSha256"]=hashlib.sha256(payload).hexdigest()
     with (output/"runtime-inventory.json").open("x") as f:json.dump(record,f,sort_keys=True,indent=2);f.write("\n")

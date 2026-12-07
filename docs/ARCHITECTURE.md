@@ -73,3 +73,7 @@ A private append-only content-addressed object store and sealed job/item records
 ## AF-009 Trust
 
 Bounded stored-transform and attribute admission, descriptor-based public serving and local reads, capped worker output, deterministic exact-tree public package, SHA-256 source/evidence inventories and measured opt-in endurance. All evidence remains scoped; no native GPU timing or release approval inferred. See [contract](TRUST.md).
+
+## AF-010 Standalone release
+
+Deterministic exact-tree ZIP distribution with explicit code/documentation inventory, retained original fixture lifecycle through the existing promotion gate, and actual distributed SDK consumer acceptance. Full Trust and owner review bind exact archive and asset identities. No release publication by tools. See [release contract](RELEASE.md).
