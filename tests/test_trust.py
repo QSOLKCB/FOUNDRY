@@ -50,3 +50,25 @@ class TrustTests(unittest.TestCase):
             (root/'index.html').write_bytes(b'changed')
             with self.assertRaises(ValueError):build(folder/'dirty',root=root,allowed=allowed)
             self.assertFalse((folder/'dirty').exists())
+
+    def test_gate_failure_timeout_and_status_cannot_be_success(self):
+        from af009.evidence import run_gate, disposition, QUICK
+        import sys
+        with tempfile.TemporaryDirectory() as tmp:
+            out=Path(tmp);(out/'logs').mkdir()
+            ok=run_gate('ok',[sys.executable,'-c','print("hello")'],out,5)
+            bad=run_gate('bad',[sys.executable,'-c','raise SystemExit(7)'],out,5)
+            timeout=run_gate('timeout',[sys.executable,'-c','import time;time.sleep(10)'],out,.1)
+            self.assertEqual(ok['status'],'PASS');self.assertEqual(bad['status'],'FAIL');self.assertEqual(bad['exitCode'],7)
+            self.assertEqual(timeout['status'],'FAIL');self.assertEqual(timeout['reason'],'TimeoutError')
+            rows=[{**ok,'name':k} for k in QUICK]
+            self.assertEqual(disposition('quick',20,rows,{}),'PASS')
+            rows[0]={**bad,'name':QUICK[0]}
+            self.assertEqual(disposition('quick',20,rows,{}),'FAIL')
+            rows[0]['status']='PASS'
+            with self.assertRaises(ValueError):disposition('quick',20,rows,{})
+            with self.assertRaises(ValueError):disposition('quick',20,rows[:-1],{})
+
+    def test_repository_pin_policy(self):
+        from af009.evidence import policy
+        self.assertEqual(policy()['status'],'PASS')

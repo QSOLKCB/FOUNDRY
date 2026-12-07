@@ -1,0 +1,40 @@
+name: FOUNDRY trust endurance (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: foundry-trust-endurance
+  cancel-in-progress: false
+jobs:
+  endurance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
+        with:
+          bun-version: '1.2.14'
+      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca
+        with:
+          version: '0.8.22'
+          enable-cache: false
+      - name: Install supported local tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender
+          uv run --no-project --python 3.13 --with-requirements requirements-af002.txt --with playwright==1.56.0 python -m playwright install --with-deps chromium
+      - name: Full exact-head endurance
+        run: |
+          uv run --offline --no-project --python 3.13 --with-requirements requirements-af002.txt --with playwright==1.56.0 python scripts/trust.py run "$RUNNER_TEMP/foundry-trust" --mode full --cycles 1000
+      - name: Retain evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: foundry-trust-evidence
+          path: ${{ runner.temp }}/foundry-trust
+          if-no-files-found: error
+          retention-days: 7

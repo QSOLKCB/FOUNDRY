@@ -51,6 +51,10 @@ def source_inventory(root=ROOT):
         require(0<=size<=MAX_PUBLIC and total+size<=MAX_SOURCE_BYTES,'source inventory budget')
         raw=git(root,'cat-file','blob',sha)
         require(len(raw)==size and blob_hash(raw)==sha,'Git blob identity')
+        p=root/path
+        require(not any(q.is_symlink() for q in (p,*p.parents) if q.is_relative_to(root)) and p.is_file(),'tracked worktree file type')
+        actual=read(p,MAX_PUBLIC) if size else p.read_bytes()
+        require(actual==raw,'tracked worktree bytes differ: '+path)
         total+=size
         rows[path]={'mode':mode,'gitBlobSha1':sha,'bytes':size,'sha256':digest(raw)}
     require(identity(root)==who,'source changed during inventory')
