@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import threading
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,6 +52,7 @@ def main():
                     page.wait_for_function("!document.querySelector('#export').disabled")
                     row = json.loads(page.locator("#report").inner_text())
                     require(row["triangles"] == 4 and abs(row["normalisedSize"][1] - 2) < 1e-5, "fixture bounds or count")
+                    page.wait_for_function("""hash => {const canvas=document.querySelector("#view");return canvas.dataset.renderedSha256===hash && Number(canvas.dataset.renderedTriangles)===4;}""", arg=row["sha256"])
                     rows.append(row)
                 page.locator("#file").set_input_files({"name": "invalid.glb", "mimeType": "model/gltf-binary", "buffer": b"invalid"})
                 page.wait_for_function("document.querySelector('#status').textContent.startsWith('GLB:')")
@@ -105,9 +107,12 @@ def main():
                     const ctx=canvas.getContext('2d');ctx.fillStyle='#e7a96c';ctx.fillRect(0,0,2,2);
                     const png=new Uint8Array(await (await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))).arrayBuffer());
                     const buffer=demoGLB((g,bin)=>{
-                        const out=new Uint8Array((bin.length+png.length+3)&~3);out.set(bin);out.set(png,bin.length);
-                        g.images=[{bufferView:2,mimeType:'image/png'}];g.textures=[{source:0}];
-                        g.bufferViews.push({buffer:0,byteOffset:bin.length,byteLength:png.length});g.buffers[0].byteLength=out.length;
+                        const uv=new Float32Array([0,0,1,0,.5,1,.5,.5]),offset=bin.length+uv.byteLength;
+                        const out=new Uint8Array((offset+png.length+3)&~3);out.set(bin);out.set(new Uint8Array(uv.buffer),bin.length);out.set(png,offset);
+                        g.bufferViews.push({buffer:0,byteOffset:bin.length,byteLength:uv.byteLength},{buffer:0,byteOffset:offset,byteLength:png.length});
+                        g.accessors.push({bufferView:2,componentType:5126,count:4,type:'VEC2'});
+                        g.meshes[0].primitives[0].attributes.TEXCOORD_0=2;
+                        g.images=[{bufferView:3,mimeType:'image/png'}];g.textures=[{source:0}];g.buffers[0].byteLength=out.length;
                         g.materials[0].pbrMetallicRoughness.baseColorTexture={index:0};return out;
                     });
                     return btoa(String.fromCharCode(...new Uint8Array(buffer)));
@@ -135,10 +140,11 @@ def main():
                     require(row["sha256"] == expected_hash and row["name"] == asset_name, "stale private asset evidence")
                     require(row["category"] == "prop", "explicit category overwritten while loading")
                     require(row["disposition"] == "local-preview-only", "unexpected asset admission")
+                    page.wait_for_function("""hash => {const canvas=document.querySelector("#view");return canvas.dataset.renderedSha256===hash && Number(canvas.dataset.renderedTriangles)>0;}""", arg=expected_hash)
                     rows.append(row)
                     page.locator("#view").screenshot(path=str(args.evidence / ("textured-original.png" if asset_name == "textured-original.glb" else "private-model.png")))
                 require(not errors and not external, f"errors={errors}; external={external}")
-                (args.evidence / "foundry-smoke.json").write_text(json.dumps({"browser": browser.version, "rows": rows, "errors": errors, "external": external}, indent=2) + "\n")
+                (args.evidence / "foundry-smoke.json").write_text(json.dumps({"head": subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip(), "browser": browser.version, "rows": rows, "errors": errors, "external": external, "privateBenchmark": "previewed" if args.asset else "NOT RUN", "renderer": "headless Chromium; no native GPU performance claim"}, indent=2) + "\n")
             finally:
                 browser.close()
     finally:

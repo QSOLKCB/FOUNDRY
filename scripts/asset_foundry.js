@@ -36,7 +36,10 @@ function main(args){
  try{
   const version=spawnSync("blender",["--version"],{encoding:"utf8",timeout:10000});
   if(version.error||version.status!==0)throw Error("Blender CLI unavailable; install locally or inspect without optimisation");
-  const result=spawnSync("blender",["--background","--factory-startup","--disable-autoexec","--python-exit-code","1","--python",join(root,"scripts/foundry_blender.py"),"--",source,candidate,String(budget.triangles),String(budget.dimension)],{stdio:["ignore","inherit","inherit"],timeout:600000});
+  const snapshot=join(temp,"source.glb"),sourceBytes=readFileSync(source);
+  if(createHash("sha256").update(sourceBytes).digest("hex")!==before.sha256)throw Error("source changed before optimisation");
+  writeFileSync(snapshot,sourceBytes,{flag:"wx"});
+  const result=spawnSync("blender",["--background","--factory-startup","--disable-autoexec","--python-exit-code","1","--python",join(root,"scripts/foundry_blender.py"),"--",snapshot,candidate,String(budget.triangles),String(budget.dimension)],{stdio:["ignore","inherit","inherit"],timeout:600000});
   if(result.error||result.status!==0)throw Error("Blender optimisation failed: "+(result.error?.message??result.status));
   const after=read(candidate,profile,false);
   if(after.budgetIssues.length)throw Error("output budget rejected: "+after.budgetIssues.join(", "));

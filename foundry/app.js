@@ -19,7 +19,7 @@ const envelopeBox=new T.BoxGeometry(1,1,1),envelope=new T.LineSegments(new T.Edg
 function clear(){
  if(box){scene.remove(box);box.geometry.dispose();box.material.dispose();box=null;}
  if(model){scene.remove(model.group);disposeModel(model.group);model=null;}
- report=null;$("export").disabled=true;$("report").textContent="";
+ report=null;canvas.dataset.renderedSha256="";canvas.dataset.renderedTriangles="0";$("export").disabled=true;$("report").textContent="";
 }
 function refresh(){
  if(!report)return;
@@ -33,7 +33,7 @@ async function open(buffer,name){
  const maxTextureSize=renderer.capabilities.maxTextureSize;
  const stats=inspectGLB(buffer,{maxTextureSize});
  const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buffer)),n=>n.toString(16).padStart(2,"0")).join("");
- const next=await loadLocalModel(buffer,maxTextureSize,profile.fit);
+ const next=await loadLocalModel(buffer,maxTextureSize);
  if(stopped){disposeModel(next.group);return;}
  // The profile may have changed during an asynchronous decode.
  try{refitPreview(next,profile.fit);}catch(e){disposeModel(next.group);throw e;}
@@ -80,6 +80,8 @@ function frame(){
    envelope.visible=$("bounds").checked&&profile.envelope!==null;if(box)box.visible=$("bounds").checked;
    model?.group.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])m.wireframe=$("wire").checked;});
    renderer.render(scene,camera);
+   canvas.dataset.renderedSha256=report?.sha256??"";
+   canvas.dataset.renderedTriangles=String(renderer.info.render.triangles);
   }
  }catch(e){stopped=true;clear();$("file").disabled=$("demo").disabled=true;$("status").textContent="Rendering stopped: "+String(e.message??e);}
  if(!stopped)requestAnimationFrame(frame);

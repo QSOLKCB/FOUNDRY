@@ -14,7 +14,7 @@ Polygon counts and file sizes are useful budgets, not measures of visual quality
 
 ## Development status
 
-**Documentation foundation — pre-release.** The standalone runtime has not yet been extracted. AF-001 will port the corrected BlackSector implementation, retain its resource limits and provenance, remove game-specific assumptions and qualify native browser and CLI operation. All subsequent capabilities below are roadmap targets, not implemented features.
+**AF-001 — FOUNDATION, v0.1.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 onwards are roadmap targets. See [status and evidence](docs/AF-001-STATUS.md).
 
 | Capability | Planned milestone |
 | --- | --- |
@@ -59,7 +59,7 @@ The recorded conversion reduced triangle count by approximately 94.54% and file 
 
 ## Technology and portability
 
-Native HTML, CSS and ES modules; a pinned local Three.js presentation adapter; Bun for JavaScript tooling; Python with uv for numerical work; optional local Blender. Prefer the standard library and simple bounded algorithms. Any additional numerical dependency must have a justified need, explicit version and reproducible evidence. No mandatory Node/npm, bundler, Docker, Kubernetes, cloud service, account, telemetry or CDN.
+Native HTML, CSS and ES modules; a pinned local Three.js presentation adapter; Bun for JavaScript tooling; Python with uv for numerical work; Blender is the supported local CLI optimisation backend (required for optimisation only). Prefer the standard library and simple bounded algorithms. Any additional numerical dependency must have a justified need, explicit version and reproducible evidence. No mandatory Node/npm, bundler, Docker, Kubernetes, cloud service, account, telemetry or CDN.
 
 The toolkit is intended to serve [BlackSector](https://github.com/QSOLKCB/BlackSector), [Seclusion](https://github.com/QSOLKCB/Seclusion), [FPSJS](https://github.com/QSOLKCB/FPSJS), [VANILLAJS](https://github.com/QSOLKCB/VANILLAJS), [Circuit Overdrive](https://github.com/QSOLKCB/Circuit-Overdrive), [Vehicular Warfare](https://github.com/QSOLKCB/Vehicular-Warfare), [E8-Pinball](https://github.com/QSOLKCB/E8-Pinball) and other applications through portable contracts, with [OPT](https://github.com/QSOLKCB/OPT) as a potential optimisation research resource. No consumer integration is claimed today.
 
@@ -70,7 +70,25 @@ git clone https://github.com/QSOLKCB/FOUNDRY.git
 cd FOUNDRY
 ```
 
-This initial PR is documentation only. The runnable browser laboratory, CLI entry points, tests and verification commands will be introduced in AF-001. Do not mistake the planned workflow for an available release.
+Install Bun and uv locally. Blender must be installed for the optimise command; the browser and inspect command do not need Blender.
+
+```sh
+bun --version
+uv run --no-project python scripts/verify_vendor.py
+uv run --no-project python scripts/serve.py --port 8000
+```
+
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select Model Laboratory. Load the original synthetic fixture or a trusted local static GLB. Select a budget, optionally configure a custom budget, choose longest-axis or height fitting and optionally set an advisory X/Y/Z envelope; Apply profile updates the display. Export the SHA-256 inspection report. Stop the loopback server with Ctrl-C. It serves only the allowlisted application files, not your checkout or private data.
+
+```sh
+bun scripts/asset_foundry.js inspect ~/Downloads/models/uxsani-model-2678.glb detailed
+blender --version
+bun scripts/asset_foundry.js optimise \
+    ~/Downloads/models/uxsani-model-2678.glb \
+    ~/Downloads/models/revenant-candidate.glb detailed
+```
+
+The example assumes the source exists at that local path; use your own path. Optimisation emits a new `.pending.glb` and matching JSON receipt, never the final output. Originals and candidates should remain outside the public checkout. A custom budget JSON file can replace the preset argument (for example `{"triangles":12000,"dimension":1024,"images":2,"bytes":4194304}`). See [usage and qualification](docs/USAGE.md). No third-party asset is bundled. No numerical equivalence or promotion mechanism is implemented yet.
 
 ## Development documents
 
