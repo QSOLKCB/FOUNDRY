@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import * as T from "three";
 import {admitRig,repackRig,RIG_LIMITS} from "./rig-format.js";
-import {samplePose} from "./rig-pose.js";
+import {samplePose,RIG_POSE_ALGORITHM} from "./rig-pose.js";
 import {hingeGLB} from "./rig-author.js";
 import {sha256} from "./lab-evidence.js";
 const $=id=>document.getElementById(id),canvas=$("rigView"),scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.01,100);
@@ -30,7 +30,7 @@ function updatePose(){
  const start=performance.now(),clip=rest?null:$("clip").value;
  pose=samplePose(record.rig,clip,time);
  const a=record.geometry.getAttribute("position");a.array.set(pose.positions);a.needsUpdate=true;
- if(pose.normals){const n=record.geometry.getAttribute("normal");n.array.set(pose.normals);n.needsUpdate=true;}else record.geometry.computeVertexNormals();
+ if(pose.normals){const n=record.geometry.getAttribute("normal");n.array.set(pose.normals);n.needsUpdate=true;}
  record.geometry.computeBoundingSphere();
  const lines=record.lines.geometry.getAttribute("position"),points=record.points.geometry.getAttribute("position");let i=0;
  for(const [j,w] of pose.jointWorld.entries()){
@@ -42,7 +42,8 @@ function updatePose(){
  const report=snapshot();$("report").textContent=JSON.stringify(report,null,2);dirty=false;
 }
 function snapshot(){
- return {format:"foundry.rig-pose-report.v1",sha256:record.hash,name:record.name,geometry:record.rig.geometry,
+ return {format:"foundry.rig-pose-report.v1",algorithm:RIG_POSE_ALGORITHM,sha256:record.hash,name:record.name,geometry:record.rig.geometry,
+  shading:{flatShading:record.material.flatShading,normalAttribute:record.geometry.hasAttribute("normal")},
   clip:rest?null:$("clip").value,timeS:time,frame:"native glTF metres, right-handed Y-up",display:record.fit,
   bounds:pose.bounds,root:pose.root,joints:pose.jointWorld.map((w,i)=>({name:record.rig.joints[i].name,positionM:w.t,rotation:w.q})),
   poseCpuMs:poseCost,renderSubmissionCpuMs:renderCost,visualReview:"NOT RUN",numericalEquivalence:"NOT RUN",disposition:"local-preview-only"};
@@ -57,9 +58,11 @@ async function load(get){
   geometry=new T.BufferGeometry();
   geometry.setAttribute("position",new T.BufferAttribute(new Float32Array(initial.positions),3).setUsage(T.DynamicDrawUsage));
   geometry.setIndex(new T.BufferAttribute(Uint32Array.from(rig.indices),1));
-  if(initial.normals)geometry.setAttribute("normal",new T.BufferAttribute(new Float32Array(initial.normals),3).setUsage(T.DynamicDrawUsage));else geometry.computeVertexNormals();
+  if(initial.normals)geometry.setAttribute("normal",new T.BufferAttribute(new Float32Array(initial.normals),3).setUsage(T.DynamicDrawUsage));
+  // Match the pinned glTF loader: missing authored normals means flat
+  // shading, evaluated per deformed face, not averaged vertex normals.
   const a=rig.appearance;
-  material=new T.MeshStandardMaterial({color:new T.Color(...a.baseColorFactor.slice(0,3)),metalness:a.metallicFactor,roughness:a.roughnessFactor,side:a.doubleSided?T.DoubleSide:T.FrontSide});
+  material=new T.MeshStandardMaterial({color:new T.Color(...a.baseColorFactor.slice(0,3)),metalness:a.metallicFactor,roughness:a.roughnessFactor,flatShading:initial.normals===null,side:a.doubleSided?T.DoubleSide:T.FrontSide});
   const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;group.add(mesh);
   lines=new T.LineSegments(new T.BufferGeometry().setAttribute("position",new T.BufferAttribute(new Float32Array((rig.joints.length-1)*6),3)),new T.LineBasicMaterial({color:0xffbe67,depthTest:false}));lines.frustumCulled=false;group.add(lines);
   points=new T.Points(new T.BufferGeometry().setAttribute("position",new T.BufferAttribute(new Float32Array(rig.joints.length*3),3)),new T.PointsMaterial({color:0x7ee6ff,size:8,sizeAttenuation:false,depthTest:false}));points.frustumCulled=false;group.add(points);

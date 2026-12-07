@@ -80,7 +80,7 @@ export function admitRig(buffer){
   const id=jointIds[i],n=nodes[id];
   requireRig(fields(n,["name","children","translation","rotation"],["name"])&&name(n.name)&&!jointNames.has(n.name),"joint name or non-rigid transform");
   jointNames.add(n.name);
-  const t=n.translation??[0,0,0],q=n.rotation??identity;
+  const t=n.translation===undefined?[0,0,0]:n.translation,q=n.rotation===undefined?identity:n.rotation;
   requireRig(vector(t,3)&&vector(q,4,-1,1),"joint transform");
   const parent=i===0?-1:parents.get(id);
   requireRig(i===0?!parents.has(id):integer(parent,0,i-1),"joint hierarchy must be connected and parent-first");
@@ -143,6 +143,9 @@ export function admitRig(buffer){
  }
  const binds=read(skin.inverseBindMatrices,"MAT4",[5126],RIG_LIMITS.joints,joints.length),rest=worlds(joints);
  for(let i=0;i<binds.length;i++){
+  // The supported inverse binds are affine, not projective. Preserve all
+  // admitted Float32 coefficients rather than reconstructing the ideal inverse.
+  requireRig(binds[i][3]===0&&binds[i][7]===0&&binds[i][11]===0&&binds[i][15]===1,"inverse bind must be affine");
   const expected=inverseBind(rest[i]);
   requireRig(binds[i].every((x,k)=>Math.abs(x-expected[k])<=1e-5),"inverse bind does not match rigid rest pose");
  }
@@ -177,6 +180,6 @@ export function admitRig(buffer){
  if(prim.indices!==undefined)staticPrimitive.indices=keep.indexOf(prim.indices);
  const projection={asset:{version:"2.0"},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[staticPrimitive]}],materials:g.materials,buffers:g.buffers,bufferViews:views,accessors:keep.map(i=>accessors[i])};
  const geometry=inspectGLB(packGLB(projection,bin));
- return {format:"foundry.rig.v1",joints,rest,clips,positions,normals,indices,jointIndices,weights,appearance,geometry:{...geometry,bytes:buffer.byteLength,nodes:nodes.length},sourceJSON:g,sourceBIN:bin};
+ return {format:"foundry.rig.v1",joints,rest,inverseBinds:binds,clips,positions,normals,indices,jointIndices,weights,appearance,geometry:{...geometry,bytes:buffer.byteLength,nodes:nodes.length},sourceJSON:g,sourceBIN:bin};
 }
 export function repackRig(rig){return packGLB(rig.sourceJSON,rig.sourceBIN);}

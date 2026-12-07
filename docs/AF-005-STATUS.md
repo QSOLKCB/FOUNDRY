@@ -55,3 +55,17 @@ No uploaded assets or reports committed.
 
 These are observations on the initial PR head, not native execution of
 the corrective commit.
+
+## Review correction
+
+At 2f91b61ba26cc7bbc4185b8c6710de7c824a1fde, isolated reproduction confirmed the
+reported false PASS for a stored Float32 inverse-bind X scale of
+1.0000089406967163: expected displacement 0.0022351741790771484 m,
+reported 0 m. A zero joint-angle threshold also falsely failed identical
+rotations (0.0000024148365394514667 degrees); explicit null root rotation
+was admitted. Corrected stored affine bind evaluation, omitted-only joint
+defaults, stable quaternion and normal angular distance, and faceted
+preview of normal-less geometry. Numerical algorithm identity advances
+to v2; earlier receipt evidence is historical. Added targeted regressions
+and a native browser two-face wedge at rest and in motion. No thresholds,
+static admission, vendor files or security policy weakened.

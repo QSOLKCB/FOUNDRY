@@ -79,3 +79,62 @@ test("admitted rounding is normalized for rest; unweighted joint drift is still 
  expect(result.checks.jointRotation.status).toBe("FAIL");
  expect(result.checks.absoluteJointLoopRotation.status).toBe("FAIL");
 });
+
+test("admitted stored inverse-bind coefficients govern both rest and animated positions",()=>{
+ const s=hingeSpec();s.positions.forEach(p=>p[0]*=1000);
+ const a=admitRig(authorRig(s)),bin=a.sourceBIN.slice(),g=a.sourceJSON,d=new DataView(bin.buffer);
+ const offset=at(g,g.skins[0].inverseBindMatrices);
+ d.setFloat32(offset,1.000009,true);
+ const stored=d.getFloat32(offset,true),b=admitRig(packGLB(g,bin));
+ expect(b.inverseBinds[0][0]).toBe(stored);
+ const expected=250*(stored-1);
+ expect(expected).toBeCloseTo(.0022351741790771484,12);
+ expect(samplePose(b).positions[3]).toBeCloseTo(250*stored,12);
+ expect(samplePose(b,"hinge-loop",.5).positions[3]).toBeCloseTo(250*stored+.25,12);
+ const result=compareRig(a,b);
+ for(const k of ["restPose","deformation"]){
+  expect(result.checks[k].value).toBeCloseTo(expected,12);
+  expect(result.checks[k].status).toBe("FAIL");
+ }
+ expect(result.numericalDisposition).toBe("FAIL");
+ expect([...samplePose(admitRig(repackRig(b))).positions]).toEqual([...samplePose(b).positions]);
+});
+test("stored column-major bind linear part and translation affect the correct quantities",()=>{
+ const a=fixture(),bin=a.sourceBIN.slice(),g=a.sourceJSON,d=new DataView(bin.buffer);
+ const offset=at(g,g.skins[0].inverseBindMatrices);
+ d.setFloat32(offset+8*4,0.000009,true); // Z-to-X linear term
+ d.setFloat32(offset+12*4,0.000008,true); // X translation
+ const shear=d.getFloat32(offset+8*4,true),translation=d.getFloat32(offset+12*4,true);
+ const b=admitRig(packGLB(g,bin)),p=samplePose(b);
+ expect(p.positions[0]).toBeCloseTo(-.25+translation,12);
+ expect(p.normals[0]).toBeCloseTo(shear/Math.hypot(shear,1),12);
+ expect(p.normals[2]).toBeCloseTo(1/Math.hypot(shear,1),12);
+ expect(compareRig(a,b,{...DEFAULT_RIG_PROFILE,normalDeg:0}).checks.animatedNormals.status).toBe("FAIL");
+ expect(()=>admitRig(corrupt((g,d)=>d.setFloat32(at(g,g.skins[0].inverseBindMatrices)+3*4,0.000009,true)))).toThrow("inverse bind must be affine");
+});
+test("explicit null joint transforms reject; omitted identity defaults remain valid",()=>{
+ for(const key of ["translation","rotation"]){
+  // Root has identity transforms, so the old inverse-bind check did not catch
+  // a null silently replaced with a default.
+  expect(()=>admitRig(corrupt(g=>{g.nodes[1][key]=null;}))).toThrow("joint transform");
+  const omitted=admitRig(corrupt(g=>{delete g.nodes[1][key];}));
+  expect([...samplePose(omitted).positions]).toEqual([...samplePose(fixture()).positions]);
+ }
+});
+test("zero angular thresholds pass identical and sign-equivalent rotations and detect real change",()=>{
+ const s=hingeSpec();s.normals=s.positions.map(()=>[Math.SQRT1_2,Math.SQRT1_2,0]);
+ const a=admitRig(authorRig(s)),profile={...DEFAULT_RIG_PROFILE,jointDeg:0,normalDeg:0,requireClosedLoop:true};
+ const same=compareRig(a,a,profile);
+ expect(same.checks.jointRotation.value).toBe(0);
+ expect(same.checks.animatedNormals.value).toBe(0);
+ expect(same.checks.absoluteJointLoopRotation.value).toBe(0);
+ expect(same.numericalDisposition).toBe("PASS");
+ const b=hingeSpec();b.clips[0].tracks[1].values=b.clips[0].tracks[1].values.map(q=>q.map(x=>-x));
+ const equivalent=compareRig(fixture(),admitRig(authorRig(b)),profile);
+ expect(equivalent.checks.jointRotation.value).toBe(0);
+ expect(equivalent.numericalDisposition).toBe("PASS");
+ b.clips[0].tracks[1].values[1]=[0,0,Math.sin(Math.PI/4+1e-7),Math.cos(Math.PI/4+1e-7)];
+ const altered=compareRig(fixture(),admitRig(authorRig(b)),profile);
+ expect(altered.checks.jointRotation.value>0).toBe(true);
+ expect(altered.checks.jointRotation.status).toBe("FAIL");
+});

@@ -15,7 +15,11 @@ influences per vertex, finite Float32 weights summing to one within 1e-5,
 weights normalized within that admitted rounding tolerance during evaluation,
 unsigned packed joint indices (including zero-weight slots), explicitly
 supplied Float32 MAT4 inverse binds matching the inverse rigid rest transforms
-within 1e-5. Packed accessors only, no sharing of accessors or unused
+within 1e-5; the last matrix row must be exactly affine. The evaluator
+uses the actual admitted column-major Float32 coefficients for positions
+and the linear part for authored normal directions (no bind translation
+for normals), not reconstructed ideal inverses. Joint defaults apply
+only to omitted transforms; explicit null is rejected. Packed accessors only, no sharing of accessors or unused
 accessors; actual extrema checked when present. One opaque solid PBR
 material; no textures, transparency or UV fidelity claim. Optional unit
 authored normals. A static geometry projection reuses the unchanged AF-001
@@ -50,7 +54,9 @@ Outputs are new files outside the checkout; originals remain unchanged.
 Roundtrip repacks the admitted JSON and binary, then re-admits and compares.
 Comparison reports bind source/candidate bytes, profile, implementation
 digests, runtime and SHA-256 of the compact JS JSON receipt before its seal.
-Exit 0 numerical PASS, 2 FAIL/NOT RUN, 1 processing error. This is not
+Algorithm identity `foundry.af005.cpu-rigid-lbs.v2` distinguishes corrected
+stored-bind and angular evaluation from earlier receipts. Recompute old
+numerical evidence before relying on it. Exit 0 numerical PASS, 2 FAIL/NOT RUN, 1 processing error. This is not
 authentication, promotion, or a general-purpose glTF exporter.
 
 Optional Blender workflow: locally author a rigid armature and explicit
@@ -69,7 +75,8 @@ joints by name and hierarchy. The caller is responsible for the declared
 vertex correspondence. Compare rest vertices/joint positions, sampled
 deformed vertices (maximum and RMS), root translation relative to first
 pose, sampled joint position and angular disagreement, weighted authored-normal angular
-disagreement when present, loop-displacement agreement and exact supported
+disagreement when present, using stable angular metrics with exact zero
+for identical inputs and sign-equivalent quaternions, loop-displacement agreement and exact supported
 material factors. Absolute loop closure is measured for both assets and is
 a mandatory check only when the profile requires it. Joint translation and
 rotation closure are also measured independently, including unweighted joints. Sampling is not a
@@ -104,6 +111,8 @@ Serve locally with the existing loopback server and open
 hinge fixture. Rest, clip selection, scrub, play/pause, loop, joint markers
 and orbit controls use the same numerical CPU pose evaluator. GPU rendering
 uses the existing pinned Three.js renderer with dynamic vertex buffers;
+missing authored normals use flat shading of deformed faces, matching the
+pinned glTF loader rather than averaging vertex normals.
 there is no claim of native GPU skeletal skinning. One resident model,
 bounded canvas area, approximately 15 Hz pose updates (not guaranteed
 real-time), owned geometry and material disposal. Report CPU pose and

@@ -5,7 +5,7 @@ import {resolve,dirname,basename,sep} from "node:path";
 import {fileURLToPath} from "node:url";
 import {admitRig,repackRig,RIG_LIMITS} from "../foundry/rig-format.js";
 import {authorRig,hingeSpec} from "../foundry/rig-author.js";
-import {compareRig,DEFAULT_RIG_PROFILE} from "../foundry/rig-pose.js";
+import {compareRig,DEFAULT_RIG_PROFILE,RIG_POSE_ALGORITHM} from "../foundry/rig-pose.js";
 import {sha256} from "../foundry/lab-evidence.js";
 const root=realpathSync(fileURLToPath(new URL("..",import.meta.url)));
 function read(path,limit){
@@ -42,7 +42,7 @@ async function main(){
  }
  if(cmd==="compare"&&(args.length===3||args.length===4)){
   const [a,b]=await Promise.all([load(args[0]),load(args[1])]),p=args[3]?json(read(args[3],16384)):DEFAULT_RIG_PROFILE;
-  const result={...compareRig(a.rig,b.rig,p),source:describe(a),candidate:describe(b),runtime:Bun.version,algorithm:"foundry.af005.cpu-rigid-lbs.v1",units:"metres",disposition:"local-only"};
+  const result={...compareRig(a.rig,b.rig,p),source:describe(a),candidate:describe(b),runtime:Bun.version,algorithm:RIG_POSE_ALGORITHM,units:"metres",disposition:"local-only"};
   const implementation={};for(const path of ["foundry/rig-format.js","foundry/rig-pose.js","foundry/glb.js","scripts/armature.js"])implementation[path]=await sha256(read(resolve(root,path),RIG_LIMITS.bytes));
   result.implementation=implementation;
   const payload=JSON.stringify(result),receipt={...result,receiptSha256:await sha256(new TextEncoder().encode(payload))};

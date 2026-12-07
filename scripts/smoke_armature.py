@@ -41,6 +41,13 @@ def main():
             existing = copy.read_bytes()
             repeated = subprocess.run(["bun", str(ROOT/"scripts/armature.js"), "roundtrip", str(glb), str(copy)], cwd=ROOT, capture_output=True, timeout=60)
             require(repeated.returncode==1 and copy.read_bytes()==existing and glb.read_bytes()==original, "exclusive roundtrip publication")
+            wedge_spec, wedge = folder/"wedge.json", folder/"wedge.glb"
+            faceted = json.loads(spec.read_text())
+            faceted.update(positions=[[0,0,0],[1,0,0],[0,1,0],[0,0,1]], indices=[0,1,2,0,3,1],
+                           normals=None, jointIndices=[[0,0,0,0]]*3+[[1,0,0,0]], weights=[[1,0,0,0]]*4)
+            wedge_spec.write_text(json.dumps(faceted))
+            subprocess.run(["bun", str(ROOT/"scripts/armature.js"), "author", str(wedge_spec), str(wedge)], cwd=ROOT, check=True, timeout=60)
+            wedge_hash = hashlib.sha256(wedge.read_bytes()).hexdigest()
             comparison = json.loads(receipt.read_text())
             require(comparison["numericalDisposition"]=="PASS", "roundtrip numerical comparison")
             expected = hashlib.sha256(glb.read_bytes()).hexdigest()
@@ -64,6 +71,7 @@ def main():
                     return json.loads(page.locator("#report").inner_text())
                 load()
                 require(report()["clip"] is None, "initial rest pose")
+                require(report()["shading"]=={"flatShading":False,"normalAttribute":True}, "authored normal shading")
                 page.locator("#time").fill("0.5")
                 page.wait_for_function("""()=>{const c=document.querySelector('#rigView');return Number(c.dataset.time)===.5;}""")
                 row=report()
@@ -92,6 +100,14 @@ def main():
                     page.wait_for_function("""()=>{const c=document.querySelector('#rigView');return c.dataset.sha256===''&&Number(c.dataset.geometries)===0&&Number(c.dataset.textures)===0;}""")
                     cycles.append({"cycle":i+1,"geometries":0,"textures":0})
                     load()
+                page.locator("#file").set_input_files(wedge)
+                page.wait_for_function("""hash=>{const c=document.querySelector('#rigView');return c.dataset.sha256===hash&&Number(c.dataset.triangles)===2&&!document.querySelector('#export').disabled;}""",arg=wedge_hash)
+                require(report()["shading"]=={"flatShading":True,"normalAttribute":False}, "missing normals must remain faceted")
+                page.locator("#time").fill("0.5")
+                page.wait_for_function("""()=>Number(document.querySelector('#rigView').dataset.time)===.5""")
+                faceted_report = report()
+                require(faceted_report["sha256"]==wedge_hash and faceted_report["shading"]=={"flatShading":True,"normalAttribute":False}, "deformation must preserve flat shading")
+                page.locator("#rigView").screenshot(path=str(args.evidence/"faceted-wedge.png"))
                 page.locator("#file").set_input_files({"name":"invalid.glb","mimeType":"model/gltf-binary","buffer":b"invalid"})
                 page.wait_for_function("""()=>document.querySelector('#status').textContent.startsWith('Rig:')&&!document.querySelector('#file').disabled""")
                 require(page.locator("#export").is_disabled(),"invalid rig retained stale export")
@@ -99,7 +115,7 @@ def main():
                 evidence={"head":subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                           "tree":subprocess.check_output(["git","rev-parse","HEAD^{tree}"],cwd=ROOT,text=True).strip(),
                           "browser":browser.version,"sourceSha256":expected,"roundtripReceipt":comparison["receiptSha256"],
-                          "pixels":pixels,"pose":exported,"disposedCycles":cycles,"errors":errors,"external":external,
+                          "pixels":pixels,"pose":exported,"facetedPose":faceted_report,"disposedCycles":cycles,"errors":errors,"external":external,
                           "renderer":"headless Chromium, CPU submission times only; native GPU NOT RUN","visualReview":"NOT RUN"}
                 (args.evidence/"af005-browser.json").write_text(json.dumps(evidence,indent=2)+"\n")
             finally:

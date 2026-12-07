@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import {RIG_LIMITS,requireRig,finite,vector,worlds,rotate,inverse,add,sub} from "./rig-format.js";
+import {RIG_LIMITS,requireRig,finite,vector,worlds,rotate,add,sub} from "./rig-format.js";
+export const RIG_POSE_ALGORITHM="foundry.af005.cpu-rigid-lbs.v2";
+// glTF stores MAT4 column-major. Directions use w=0, positions use w=1.
+function bindVector(m,p,w){
+ const [x,y,z]=p;
+ return [m[0]*x+m[4]*y+m[8]*z+m[12]*w,m[1]*x+m[5]*y+m[9]*z+m[13]*w,m[2]*x+m[6]*y+m[10]*z+m[14]*w];
+}
 function slerp(a,b,u){
  let dot=a.reduce((s,x,i)=>s+x*b[i],0);if(dot<0){b=b.map(x=>-x);dot=-dot;}
  let q;
@@ -21,7 +27,7 @@ export function samplePose(rig,clipName=null,time=0){
   for(const track of clip.tracks)local[track.joint][track.path==="translation"?"t":"q"]=interpolate(track,time);
  }
  const jointWorld=worlds(rig.joints,local),positions=new Float64Array(rig.positions.length*3),normals=rig.normals?new Float64Array(positions.length):null;
- const transforms=jointWorld.map((w,i)=>({current:w,rest:rig.rest[i],iq:inverse(rig.rest[i].q)}));
+ const transforms=jointWorld.map((w,i)=>({current:w,bind:rig.inverseBinds[i]}));
  for(let i=0;i<rig.positions.length;i++){
   const p=rig.positions[i],n=rig.normals?.[i];
   let out=[0,0,0],normal=[0,0,0];
@@ -29,10 +35,10 @@ export function samplePose(rig,clipName=null,time=0){
   const weightSum=rig.weights[i].reduce((a,b)=>a+b,0);
   for(let k=0;k<4;k++){
    const weight=rig.weights[i][k]/weightSum;if(weight===0)continue;
-   const {current,rest,iq}=transforms[rig.jointIndices[i][k]];
-   const x=add(rotate(current.q,rotate(iq,sub(p,rest.t))),current.t);
+   const {current,bind}=transforms[rig.jointIndices[i][k]];
+   const x=add(rotate(current.q,bindVector(bind,p,1)),current.t);
    out=out.map((v,j)=>v+x[j]*weight);
-   if(n){const y=rotate(current.q,rotate(iq,n));normal=normal.map((v,j)=>v+y[j]*weight);}
+   if(n){const y=rotate(current.q,bindVector(bind,n,0));normal=normal.map((v,j)=>v+y[j]*weight);}
   }
   requireRig(vector(out,3,-33000,33000),"deformation coordinate bound");positions.set(out,i*3);
   if(normals){const len=Math.hypot(...normal);requireRig(len>1e-8,"collapsed skinned normal");normals.set(normal.map(v=>v/len),i*3);}
@@ -56,12 +62,20 @@ export function validateRigProfile(p){
  return JSON.parse(JSON.stringify(p));
 }
 function distance(a,b){return Math.hypot(...sub(a,b));}
-function angle(a,b){return 2*Math.acos(Math.min(1,Math.abs(a.reduce((s,v,i)=>s+v*b[i],0))))*180/Math.PI;}
+// Quaternion chord lengths avoid acos rounding near zero. Sign alignment
+// identifies q and -q as the same rotation; identical inputs give exact zero.
+function angle(a,b){
+ const sign=a.reduce((s,v,i)=>s+v*b[i],0)<0?-1:1;
+ const difference=Math.hypot(...a.map((v,i)=>v-sign*b[i]));
+ const sum=Math.hypot(...a.map((v,i)=>v+sign*b[i]));
+ return 4*Math.atan2(difference,sum)*180/Math.PI;
+}
 function normalDelta(a,b){
  let maximum=0;
  for(let i=0;i<a.length;i+=3){
   const dot=a[i]*b[i]+a[i+1]*b[i+1]+a[i+2]*b[i+2];
-  maximum=Math.max(maximum,Math.acos(Math.max(-1,Math.min(1,dot)))*180/Math.PI);
+  const cross=Math.hypot(a[i+1]*b[i+2]-a[i+2]*b[i+1],a[i+2]*b[i]-a[i]*b[i+2],a[i]*b[i+1]-a[i+1]*b[i]);
+  maximum=Math.max(maximum,Math.atan2(cross,dot)*180/Math.PI);
  }
  return maximum;
 }
