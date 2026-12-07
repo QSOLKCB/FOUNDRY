@@ -1,4 +1,4 @@
-# Donor inventory — planned extraction, not imported code
+# Donor inventory — AF-001 extraction
 
 ## Exact extraction baseline
 
@@ -57,3 +57,7 @@ OPT: independent numerical optimisation research and validated acceleration cand
 ## Evidence disposition
 
 The BlackSector review follow-up reported 14/14 targeted source-harness tests, actual uploaded asset preflight and isolated Chromium bitmap decoding/cleanup. These were scoped donor observations, not native Bun/full GLTFLoader/WebGL qualification. The owner's later Revenant conversion is historical evidence recorded in [benchmarks](BENCHMARKS.md). Preserve the distinction between executed, inferred, historical and NOT RUN. No source imports, runtime tests or release qualification are part of PR #1.
+
+## AF-001 extracted identities
+
+The standalone candidate first copied the five Three.js files and fifteen corrected source/test files byte-for-byte at `20a332f5ce74ac7ef16cb29ffb4666b2440a2db6` and `5547f98bed5f0ee5eac2c5a364e7de39482ec3b6`. Upstream tree entries, original and destination Git blob IDs, and raw SHA-256 for all five vendor files were checked. The standalone [laboratory extraction receipt](provenance/af-001-laboratory.json) and [tools/test extraction receipt](provenance/af-001-tools-tests.json) record exact source and destination byte hashes and adaptations; `scripts/verify_vendor.py` checks their destination identities and the local vendor lock. The original public [donor evidence](evidence/donor-BS-007A-source-check.json) is retained as historical evidence only. Blender is the owner-approved supported local CLI optimisation backend. No private assets or game engine modules were imported.

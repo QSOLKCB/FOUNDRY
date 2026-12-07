@@ -1,8 +1,8 @@
 # Security and local data handling
 
-FOUNDRY is intended for offline local processing. The standalone runtime is not yet delivered. The planned GLB admission layer limits malformed references, resource amplification, unsupported extensions and dangerous file handling; it is not a complete file-format validator or a security sandbox for arbitrary hostile content. Use trusted local assets and a maintained browser/Blender installation. Keep automatic script execution disabled when invoking Blender, avoid untrusted plugins and run processing with ordinary user privileges.
+FOUNDRY is intended for offline local processing. The AF-001 candidate implements a bounded local GLB admission layer which limits malformed references, resource amplification, unsupported extensions and dangerous file handling; it is not a complete file-format validator or a security sandbox for arbitrary hostile content. Use trusted local assets and a maintained browser/Blender installation. Keep automatic script execution disabled when invoking Blender, avoid untrusted plugins and run processing with ordinary user privileges.
 
-Keep original and derived private assets outside the repository and served directory. Bind local development servers to loopback. Do not serve or publish a repository recursively without reviewing its output allowlist. No external requests, automatic uploads or hidden telemetry are permitted by the runtime contract. Ignore rules are a convenience, not a data-loss-prevention boundary.
+Keep original and derived private assets outside the repository and served directory. Use the provided loopback-only server, which serves an explicit allowlist and refuses symlinks/private paths. Do not serve or publish a repository recursively without reviewing its output allowlist. No external requests, automatic uploads or hidden telemetry are permitted by the runtime contract. Ignore rules are a convenience, not a data-loss-prevention boundary.
 
 ## Reporting a vulnerability
 

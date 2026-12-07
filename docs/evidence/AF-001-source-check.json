@@ -1,0 +1,54 @@
+{
+  "format": "foundry.foundation-source-check.v1",
+  "baseline": "92a86ccc0121cc1352df4025ff387e14421a544e",
+  "donor": {
+    "repository": "QSOLKCB/BlackSector",
+    "commit": "e7cbe95f30edcfaf5371fddd782eb003487b1575",
+    "tree": "7285373ad7152d0d369239eb24ac0096f970c9dc",
+    "verifiedSourceFiles": 15,
+    "verifiedVendorFiles": 5
+  },
+  "tests": [
+    {
+      "testedHead": "3d93ed2dc631c4866f3f70d82395d0564191151d",
+      "runner": "isolated V8 transformed ES module adapter, assertion/API shims and actual Three.js r180 CPU objects",
+      "inheritedPassed": 14,
+      "newProfilePassed": 3,
+      "failed": 0
+    },
+    {
+      "testedHead": "3414d26f9307d2cf80d311d5235e648aec6e0ea9",
+      "runner": "actual pinned r180 GLTFLoader/core CPU parsing, transformed ES module adapter, mocked ImageBitmap and browser APIs",
+      "passed": 2,
+      "failed": 0,
+      "results": [
+        {
+          "textured": false,
+          "triangles": 4,
+          "maps": 0
+        },
+        {
+          "textured": true,
+          "triangles": 4,
+          "maps": 1
+        }
+      ],
+      "decodeCalls": 1,
+      "closed": 1,
+      "initialHarnessIssue": "missing console shim; corrected and reran"
+    }
+  ],
+  "native": {
+    "bun": "NOT RUN",
+    "pythonServer": "NOT RUN",
+    "browser": "NOT RUN",
+    "blender": "NOT RUN",
+    "privateBenchmark": "NOT RUN"
+  },
+  "limitations": [
+    "No native WebGL or GPU timings",
+    "No numerical equivalence or public asset promotion",
+    "No package release qualification",
+    "Direct Git transport DNS failed; exact source via connector"
+  ]
+}
