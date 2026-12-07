@@ -65,6 +65,10 @@ jobs:
         run: |
           uv run --no-project --python 3.13 --with-requirements requirements-af002.txt --with playwright==1.56.0 python scripts/smoke_lod.py --evidence "${{ runner.temp }}/af006-browser"
           cat "${{ runner.temp }}/af006-browser/af006-browser.json"
+      - name: AF-007 offline SDK consumer and ownership
+        run: |
+          uv run --no-project --with playwright==1.56.0 python scripts/smoke_sdk.py --evidence "${{ runner.temp }}/af007-browser"
+          cat "${{ runner.temp }}/af007-browser/af007-browser.json"
   blender-cli:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

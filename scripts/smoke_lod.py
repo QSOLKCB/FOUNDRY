@@ -94,7 +94,11 @@ def main():
                 tampered.mkdir()
                 broken=tampered/'level-2.glb'
                 raw=files[2].read_bytes()
-                broken.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+                # Mutate only a same-length generator string, not an index
+                # or padding byte that could fail structural admission first.
+                marker=b'FOUNDRY original AF-003 grid'
+                require(raw.count(marker)==1,'synthetic generator marker')
+                broken.write_bytes(raw.replace(marker,b'FOUNDRY original AF-003 griD',1))
                 page.locator('#files').set_input_files([files[0],files[1],broken])
                 page.click('#load')
                 page.wait_for_function("""()=>document.querySelector('#status').textContent.includes('digest mismatch')&&!document.querySelector('#load').disabled""")
