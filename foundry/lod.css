@@ -1,0 +1,1 @@
+button.primary{background:#e7a96c;color:#10191e;font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}#lodView{height:calc(100vh - 125px)}#status{overflow-wrap:anywhere}@media(max-width:720px){#lodView{height:55vh}}

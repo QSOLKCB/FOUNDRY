@@ -1,0 +1,42 @@
+{
+  "format": "foundry.lod-plan.v1",
+  "levels": [
+    {
+      "budget": {
+        "triangles": 30000,
+        "vertices": 1000000,
+        "dimension": 2048,
+        "images": 4,
+        "bytes": 8388608,
+        "decodedBytes": 67108864,
+        "textureBytes": 89478486,
+        "materials": 128,
+        "primitives": 128,
+        "textures": 32,
+        "bufferViewBytes": 50331648
+      },
+      "enterM": 5,
+      "exitM": 4
+    },
+    {
+      "budget": {
+        "triangles": 15000,
+        "vertices": 1000000,
+        "dimension": 1024,
+        "images": 4,
+        "bytes": 8388608,
+        "decodedBytes": 67108864,
+        "textureBytes": 89478486,
+        "materials": 128,
+        "primitives": 128,
+        "textures": 32,
+        "bufferViewBytes": 50331648
+      },
+      "enterM": 12,
+      "exitM": 10
+    }
+  ],
+  "timeoutSeconds": 120,
+  "maxSurfaceErrorM": 0.005,
+  "minDwellFrames": 4
+}

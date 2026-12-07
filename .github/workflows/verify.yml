@@ -61,6 +61,10 @@ jobs:
         run: |
           uv run --no-project --with playwright==1.56.0 python scripts/smoke_armature.py --evidence "${{ runner.temp }}/af005-browser"
           cat "${{ runner.temp }}/af005-browser/af005-browser.json"
+      - name: AF-006 native LOD transitions and residency
+        run: |
+          uv run --no-project --python 3.13 --with-requirements requirements-af002.txt --with playwright==1.56.0 python scripts/smoke_lod.py --evidence "${{ runner.temp }}/af006-browser"
+          cat "${{ runner.temp }}/af006-browser/af006-browser.json"
   blender-cli:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -89,6 +93,10 @@ jobs:
         run: |
           uv run --no-project --python 3.13 --with-requirements requirements-af002.txt python scripts/smoke_optimisation.py --receipt "${{ runner.temp }}/af003-native.json"
           cat "${{ runner.temp }}/af003-native.json"
+      - name: AF-006 native Blender family generation
+        run: |
+          uv run --no-project --python 3.13 --with-requirements requirements-af002.txt python scripts/smoke_lod_generation.py --receipt "${{ runner.temp }}/af006-native.json"
+          cat "${{ runner.temp }}/af006-native.json"
   equivalence:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -113,3 +121,5 @@ jobs:
           uv run --no-project --python 3.13 --with-requirements requirements-af002.txt python -m unittest discover -s tests/af002 -p 'test_*.py' -v
       - name: AF-003 optimisation and promotion regressions
         run: uv run --no-project --python 3.13 --with-requirements requirements-af002.txt python -m unittest discover -s tests/af003 -v
+      - name: AF-006 LOD ordering and numerical family regressions
+        run: uv run --no-project --python 3.13 --with-requirements requirements-af002.txt python -m unittest discover -s tests/af006 -v
