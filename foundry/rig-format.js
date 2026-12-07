@@ -103,7 +103,7 @@ export function admitRig(buffer){
   requireRig(vector(t,3)&&vector(q,4,-1,1),"joint transform");
   const parent=i===0?-1:parents.get(id);
   requireRig(i===0?!parents.has(id):integer(parent,0,i-1),"joint hierarchy must be connected and parent-first");
-  joints.push({name:n.name,parent,t:[...t],q:qnorm(q)});
+  joints.push({name:n.name,parent,t:[...t],q:qnorm(q),storedRotation:[...q]});
   for(const child of list(n.children===undefined?[]:n.children,0,RIG_LIMITS.joints,"children")){
    requireRig(jointIds.indexOf(child)>i&&!parents.has(child),"cyclic/shared/invalid joint");
    parents.set(child,i);
@@ -194,7 +194,10 @@ export function admitRig(buffer){
    keys+=times.length;requireRig(keys<=RIG_LIMITS.keys&&times.length>=2&&times[0]===0&&times.every((v,i)=>finite(v,0,RIG_LIMITS.duration)&&(i===0||v>times[i-1])),"clip timing/key budget");
    const values=read(s.output,path==="translation"?"VEC3":"VEC4",[5126],RIG_LIMITS.keys,times.length);
    requireRig(values.every(v=>vector(v,path==="translation"?3:4,path==="translation"?-1000:-1,path==="translation"?1000:1)),"animation value range");
-   duration=Math.max(duration,times.at(-1));tracks.push({joint,path,times,values:path==="rotation"?values.map(keyQuaternion):values});
+   duration=Math.max(duration,times.at(-1));
+   const track={joint,path,times,values:path==="rotation"?values.map(keyQuaternion):values};
+   if(path==="rotation")track.storedValues=values; // exact admitted Float32 coefficients
+   tracks.push(track);
   }
   requireRig(tracks.every(t=>t.times.at(-1)===duration),"all channels must span clip");
   clips.push({name:a.name,duration,tracks});

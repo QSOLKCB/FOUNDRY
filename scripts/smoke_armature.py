@@ -7,6 +7,7 @@ from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
 import subprocess
+import struct
 import tempfile
 import threading
 from serve import FoundryHandler
@@ -71,11 +72,62 @@ def main():
                     return json.loads(page.locator("#report").inner_text())
                 load()
                 require(report()["clip"] is None, "initial rest pose")
+                # Compare independent evaluator against actual pinned loader/mixer
+                # on the original review repro, not merely a normalized pose.
+                oracle = page.evaluate("""async () => {
+                    const T=await import('three');
+                    const {GLTFLoader}=await import('../vendor/three/examples/jsm/loaders/GLTFLoader.js');
+                    const {authorRig,hingeSpec}=await import('./rig-author.js');
+                    const {admitRig,packGLB}=await import('./rig-format.js');
+                    const {samplePose,compareRig}=await import('./rig-pose.js');
+                    const s=hingeSpec();s.normals=null;s.positions=s.positions.map(([x,y,z])=>[x*1000,y*500,z]);
+                    s.joints=Array.from({length:32},(_,i)=>({name:'joint-'+i,parent:i-1,t:[0,0,0],q:[0,0,0,1]}));
+                    s.jointIndices=s.positions.map(()=>[31,0,0,0]);
+                    s.clips[0].tracks=s.joints.map((_,i)=>({joint:i,path:'rotation',times:[0,1],values:[[0,0,0,1],[0,0,.6,.8]]}));
+                    const aBytes=authorRig(s),a=admitRig(aBytes),g=a.sourceJSON,bin=a.sourceBIN.slice(),d=new DataView(bin.buffer);
+                    for(const sampler of g.animations[0].samplers){
+                        const acc=g.accessors[sampler.output],offset=(g.bufferViews[acc.bufferView].byteOffset??0)+(acc.byteOffset??0)+16;
+                        d.setFloat32(offset+8,.5999999642372131,true);d.setFloat32(offset+12,.7999999523162842,true);
+                    }
+                    const bBytes=packGLB(g,bin),b=admitRig(bBytes),rows=[];
+                    async function evaluate(bytes,rig){
+                        const gltf=await new GLTFLoader().parseAsync(bytes,'');
+                        let mesh;gltf.scene.traverse(o=>{if(o.isSkinnedMesh)mesh=o;});
+                        const mixer=new T.AnimationMixer(gltf.scene),action=mixer.clipAction(gltf.animations[0]);
+                        action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play();
+                        const out=[];let parity=0;
+                        try{
+                            for(const time of [0,.25,.5,.75,1]){
+                                mixer.setTime(time);gltf.scene.updateMatrixWorld(true);
+                                const expected=samplePose(rig,'hinge-loop',time).positions,positions=[];
+                                for(let i=0;i<rig.positions.length;i++){
+                                    const p=mesh.getVertexPosition(i,new T.Vector3());positions.push(p.toArray());
+                                    parity=Math.max(parity,Math.hypot(p.x-expected[i*3],p.y-expected[i*3+1],p.z-expected[i*3+2]));
+                                }
+                                out.push(positions);
+                            }
+                        }finally{
+                            mixer.stopAllAction();mixer.uncacheRoot(gltf.scene);
+                            mesh.skeleton.dispose();mesh.geometry.dispose();mesh.material.dispose();
+                        }
+                        return {out,parity};
+                    }
+                    const x=await evaluate(aBytes,a),y=await evaluate(bBytes,b);
+                    const endpoint=Math.max(...x.out.at(-1).map((p,i)=>Math.hypot(...p.map((v,k)=>v-y.out.at(-1)[i][k]))));
+                    const comparison=compareRig(a,b);
+                    return {endpoint,parityM:Math.max(x.parity,y.parity),reportedEndpointM:comparison.clips[0].rows.at(-1).maximumM,disposition:comparison.numericalDisposition};
+                }""")
+                require(oracle["parityM"]<1e-7 and abs(oracle["endpoint"]-oracle["reportedEndpointM"])<1e-7
+                        and oracle["endpoint"]>.007 and oracle["disposition"]=="FAIL", "stored key renderer parity")
                 require(report()["shading"]=={"flatShading":False,"normalAttribute":True}, "authored normal shading")
                 page.locator("#time").fill("0.5")
                 page.wait_for_function("""()=>{const c=document.querySelector('#rigView');return Number(c.dataset.time)===.5;}""")
                 row=report()
-                require(row["sha256"]==expected and row["root"]==[.25,0,0] and abs(row["bounds"]["min"][0]+.75)<1e-8, "analytic posed bounds")
+                # The endpoint stores Float32 sqrt(1/2), not its ideal unit value.
+                q = struct.unpack("<f", struct.pack("<f", 2**-.5))[0]
+                expected_min_x = .25 - 2*q*q - .25*(1 - 2*q*q)
+                require(row["sha256"]==expected and row["root"]==[.25,0,0]
+                        and abs(row["bounds"]["min"][0]-expected_min_x)<1e-8, "analytic stored posed bounds")
                 pixels=page.evaluate("""()=>new Promise(resolve=>requestAnimationFrame(()=>{
                     const c=document.querySelector('#rigView'),gl=c.getContext('webgl2'),p=new Uint8Array(4),colors=new Set();
                     for(let y=1;y<20;y++)for(let x=1;x<20;x++){gl.readPixels(Math.floor(c.width*x/20),Math.floor(c.height*y/20),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);colors.add(p.slice(0,3).join(','));}
@@ -115,7 +167,7 @@ def main():
                 evidence={"head":subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                           "tree":subprocess.check_output(["git","rev-parse","HEAD^{tree}"],cwd=ROOT,text=True).strip(),
                           "browser":browser.version,"sourceSha256":expected,"roundtripReceipt":comparison["receiptSha256"],
-                          "pixels":pixels,"pose":exported,"facetedPose":faceted_report,"disposedCycles":cycles,"errors":errors,"external":external,
+                          "pixels":pixels,"storedKeyOracle":oracle,"pose":exported,"facetedPose":faceted_report,"disposedCycles":cycles,"errors":errors,"external":external,
                           "renderer":"headless Chromium, CPU submission times only; native GPU NOT RUN","visualReview":"NOT RUN"}
                 (args.evidence/"af005-browser.json").write_text(json.dumps(evidence,indent=2)+"\n")
             finally:

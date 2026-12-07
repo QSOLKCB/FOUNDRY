@@ -13,7 +13,7 @@ test("static gate unchanged; skeletal admission, rest and analytic hinge/root mo
  expect(r.geometry.triangles).toBe(4);
  expect(r.geometry.vertices).toBe(6);
  expect([...samplePose(r).positions]).toEqual(r.positions.flat());
- const pose=samplePose(r,"hinge-loop",.5);
+ const pose=samplePose(r,"hinge-loop",.5,"ideal");
  expect(pose.root).toEqual([.25,0,0]);
  const expected=[0,0,0,.5,0,0,0,1,0,.5,1,0,-.75,.75,0,-.75,1.25,0];
  for(const [i,v] of pose.positions.entries())expect(v).toBeCloseTo(expected[i],12);
@@ -21,9 +21,9 @@ test("static gate unchanged; skeletal admission, rest and analytic hinge/root mo
 });
 test("mixed skin weights and quaternion interpolation use analytic midpoint",()=>{
  const s=hingeSpec();s.weights[4]=[.5,.5,0,0];s.jointIndices[4]=[0,1,0,0];
- const r=admitRig(authorRig(s)),p=samplePose(r,"hinge-loop",.5);
+ const r=admitRig(authorRig(s)),p=samplePose(r,"hinge-loop",.5,"ideal");
  expect(p.positions[12]).toBeCloseTo(-.375,12);expect(p.positions[13]).toBeCloseTo(1.375,12);
- const quarter=samplePose(fixture(),"hinge-loop",.25);
+ const quarter=samplePose(fixture(),"hinge-loop",.25,"ideal");
  expect(quarter.positions[12]).toBeCloseTo(.125+(-.25-1)/Math.sqrt(2),12);
  expect(quarter.positions[13]).toBeCloseTo(1+(.75)/Math.sqrt(2),12);
 });
@@ -53,7 +53,8 @@ test("repeatable pose comparison, exact roundtrip and explicit advisory mappings
  expect(JSON.stringify(r)).toBe(JSON.stringify(compareRig(a,b,p)));
  expect(r.clips[0].sourceClosureM).toBe(0);
  expect(r.clips[0].rows[8].sourceAdvisory.envelopes[0].contains).toBe(true);
- expect(r.clips[0].rows[8].sourceAdvisory.attachments[0].positionM[0]).toBeCloseTo(-.75,12);
+ const storedQ=a.clips[0].tracks[1].storedValues[1];
+ expect(r.clips[0].rows[8].sourceAdvisory.attachments[0].positionM[0]).toBeCloseTo(.25-2*storedQ[2]*storedQ[3],12);
  expect(()=>compareRig(a,b,{...p,attachments:[{name:"x",joint:"missing",region:"arm",offset:[0,0,0]}]})).toThrow("unknown attachment");
 });
 test("deformation, root motion, loop and material defects cannot pass",()=>{
@@ -175,7 +176,7 @@ test("small spherical rotations preserve key subdivision at the admitted coordin
  // rotation matrix, not another implementation of quaternion SLERP.
  const end=a.clips[0].tracks[0].values[1],theta=2*Math.atan2(end[2],end[3]);
  for(const t of [0,.125,.25,.375,.75,1]){
-  const p=samplePose(a,"hinge-loop",t),c=Math.cos(theta*t),sn=Math.sin(theta*t);
+  const p=samplePose(a,"hinge-loop",t,"ideal"),c=Math.cos(theta*t),sn=Math.sin(theta*t);
   expect(p.positions[0]).toBeCloseTo(-1000*c,9);
   expect(p.positions[1]).toBeCloseTo(-1000*sn,9);
   expect(p.positions[12]).toBeCloseTo(-1000*c-1000*sn,9);
@@ -247,4 +248,41 @@ test("optional exported object names require strings and preserve valid supplied
   const a=admitRig(corrupt(g=>{g.asset[key]="Original metadata";}));
   expect(admitRig(repackRig(a)).sourceJSON.asset[key]).toBe("Original metadata");
  }
+});
+
+test("stored Float32 key magnitudes accumulate through a 32-joint affine hierarchy",()=>{
+ const s=hingeSpec();s.normals=null;s.positions=s.positions.map(([x,y,z])=>[x*1000,y*500,z]);
+ s.joints=Array.from({length:32},(_,i)=>({name:"joint-"+i,parent:i-1,t:[0,0,0],q:[0,0,0,1]}));
+ s.jointIndices=s.positions.map(()=>[31,0,0,0]);
+ s.clips[0].tracks=s.joints.map((_,i)=>({joint:i,path:"rotation",times:[0,1],values:[[0,0,0,1],[0,0,.6,.8]]}));
+ const a=admitRig(authorRig(s)),g=a.sourceJSON,bin=a.sourceBIN.slice(),d=new DataView(bin.buffer);
+ for(const sampler of g.animations[0].samplers){
+  const offset=at(g,sampler.output)+16;
+  d.setFloat32(offset+8,.5999999642372131,true);d.setFloat32(offset+12,.7999999523162842,true);
+ }
+ const b=admitRig(packGLB(g,bin));
+ expect(a.clips[0].tracks[0].storedValues[1]).toEqual([0,0,Math.fround(.6),Math.fround(.8)]);
+ expect(b.clips[0].tracks[0].storedValues[1]).toEqual([0,0,.5999999642372131,.7999999523162842]);
+ // Independent complex-plane oracle: multiply raw local XY linear maps 32
+ // times, not a product of normalized orientation quaternions.
+ const oracle=(q,p)=>{
+  const re=1-2*q[2]*q[2],im=2*q[2]*q[3];let [x,y,z]=p;
+  for(let j=0;j<32;j++)[x,y]=[re*x-im*y,im*x+re*y];
+  return [x,y,z];
+ };
+ const ap=samplePose(a,"hinge-loop",1),bp=samplePose(b,"hinge-loop",1);let expected=0;
+ for(let i=0;i<a.positions.length;i++){
+  const x=oracle(a.clips[0].tracks[0].storedValues[1],a.positions[i]),y=oracle(b.clips[0].tracks[0].storedValues[1],b.positions[i]);
+  for(let k=0;k<3;k++){
+   expect(ap.positions[i*3+k]).toBeCloseTo(x[k],8);
+   expect(bp.positions[i*3+k]).toBeCloseTo(y[k],8);
+  }
+  expected=Math.max(expected,Math.hypot(...x.map((v,k)=>v-y[k])));
+ }
+ expect(expected).toBeCloseTo(.007250428150297341,9);
+ const r=compareRig(a,b);
+ expect(r.clips[0].rows.at(-1).maximumM).toBeCloseTo(expected,8);
+ expect(r.checks.deformation.status).toBe("FAIL");
+ expect(r.numericalDisposition).toBe("FAIL");
+ expect(compareRig(b,admitRig(repackRig(b)),{...DEFAULT_RIG_PROFILE,positionM:0,jointDeg:0}).numericalDisposition).toBe("PASS");
 });

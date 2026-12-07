@@ -45,7 +45,7 @@ function snapshot(){
  return {format:"foundry.rig-pose-report.v1",algorithm:RIG_POSE_ALGORITHM,sha256:record.hash,name:record.name,geometry:record.rig.geometry,
   shading:{flatShading:record.material.flatShading,normalAttribute:record.geometry.hasAttribute("normal")},
   clip:rest?null:$("clip").value,timeS:time,frame:"native glTF metres, right-handed Y-up",display:record.fit,
-  bounds:pose.bounds,root:pose.root,joints:pose.jointWorld.map((w,i)=>({name:record.rig.joints[i].name,positionM:w.t,rotation:w.q})),
+  bounds:pose.bounds,root:pose.root,joints:pose.jointWorld.map((w,i)=>({name:record.rig.joints[i].name,positionM:w.t,rotation:w.q,linear:w.linear})),
   poseCpuMs:poseCost,renderSubmissionCpuMs:renderCost,visualReview:"NOT RUN",numericalEquivalence:"NOT RUN",disposition:"local-preview-only"};
 }
 async function load(get){

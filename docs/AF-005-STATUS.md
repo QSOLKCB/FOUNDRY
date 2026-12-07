@@ -99,3 +99,30 @@ names and asset metadata now reject; valid strings and omitted fields
 roundtrip unchanged. Algorithm identity advances to v4. Added targeted
 large-coordinate, Float32 and optional-name regressions. Native validation
 pending; no static admission, security policy or dependency changes.
+
+## Stored animation key review correction
+
+The v4 admission tolerance is retained, but admitted Float32 rotation
+coefficients are no longer replaced with normalized keys in the default
+pose path. The default comparison and browser use r180-compatible stored
+interpolation, affine hierarchy composition and Float32-normalized skin
+weights. The normalized spherical evaluator remains an explicit ideal
+diagnostic, not a qualification gate. New regression covers the reported
+32-joint chain with independent planar complex multiplication. Native
+browser smoke includes actual pinned GLTFLoader, AnimationMixer and
+getVertexPosition parity at five sample times. Algorithm identity v5.
+Earlier numerical receipts must be recomputed. Native acceptance pending.
+
+Executed against candidate 6a4f1311df017a1b78d7b769232118529a86c9b7 in isolated V8:
+18/18 AF-005 test groups, 250 assertions, using module, UTF-8 and assertion
+adapters. Actual pinned r180 core, BufferGeometryUtils and GLTFLoader
+sources were loaded with module and environment adapters (no WebGL).
+The exact browser-smoke oracle body ran GLTFLoader.parseAsync,
+AnimationMixer and getVertexPosition at 0, 0.25, 0.5, 0.75 and 1 s.
+Maximum evaluator/loader positional discrepancy for that fixture: 0 m;
+both reported endpoint source/candidate discrepancy
+0.0072504281503589976 m, numerical FAIL at the unchanged 0.001 m
+threshold. This is actual CPU loader/mixer execution, not a native
+Chromium render, nor proof for all assets. Final commit changes only
+the status document and readability of the separate analytic smoke
+assertion; numerical sources and oracle body unchanged.

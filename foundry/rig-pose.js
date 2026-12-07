@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import {RIG_LIMITS,requireRig,finite,vector,worlds,rotate,add,sub} from "./rig-format.js";
-export const RIG_POSE_ALGORITHM="foundry.af005.cpu-rigid-lbs.v4";
+import {RIG_LIMITS,requireRig,finite,vector,worlds,rotate,add,sub,qmul} from "./rig-format.js";
+export const RIG_POSE_ALGORITHM="foundry.af005.cpu-rigid-lbs.v5";
 // glTF stores MAT4 column-major. Directions use w=0, positions use w=1.
 function bindVector(m,p,w){
  const [x,y,z]=p;
@@ -25,32 +25,73 @@ function slerp(a,b,u){
  const q=a.map((v,i)=>wa*v+wb*b[i]);
  const n=Math.hypot(...q);return q.map(x=>x/n);
 }
-function interpolate(track,time){
- const {times,values,path}=track;
+// Stored-key interpolation follows the pinned r180 QuaternionLinearInterpolant
+// / Quaternion.slerpFlat contract, including unmodified endpoints and its
+// machine-epsilon fallback. See vendor/three/build/three.core.min.js (MIT).
+// Unlike ideal SLERP, raw dot products need not be the cosine of a unit arc.
+function storedSlerp(a,b,u){
+ if(u===0||a.every((v,i)=>v===b[i]))return a;
+ if(u===1)return b;
+ const dot=a.reduce((s,v,i)=>s+v*b[i],0),sign=dot<0?-1:1,sinSquared=1-dot*dot;
+ let wa=1-u,wb=u;
+ if(sinSquared>Number.EPSILON){
+  const sin=Math.sqrt(sinSquared),theta=Math.atan2(sin,Math.abs(dot));
+  wa=Math.sin((1-u)*theta)/sin;wb=Math.sin(u*theta)/sin;
+ }
+ const q=a.map((v,i)=>v*wa+b[i]*(wb*sign));
+ // r180 normalizes its near-identity linear fallback, not the general arc.
+ if(wa===1-wb){const scale=1/Math.sqrt(q.reduce((s,v)=>s+v*v,0));return q.map(v=>v*scale);}
+ return q;
+}
+function interpolate(track,time,stored=false){
+ const {times,path}=track,values=stored&&path==="rotation"?track.storedValues:track.values;
  if(time<=times[0])return values[0];if(time>=times.at(-1))return values.at(-1);
  let lo=0,hi=times.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(times[m]<=time)lo=m;else hi=m;}
  const u=(time-times[lo])/(times[hi]-times[lo]),a=values[lo],b=values[hi];
- return path==="rotation"?slerp(a,b,u):a.map((v,i)=>v+(b[i]-v)*u);
+ return path==="rotation"?(stored?storedSlerp:slerp)(a,b,u):a.map((v,i)=>v+(b[i]-v)*u);
 }
-export function samplePose(rig,clipName=null,time=0){
- const local=rig.joints.map(j=>({t:j.t,q:j.q}));
+// Column-major affine linear parts, composed without a quaternion-product
+// shortcut: non-unit stored coefficients introduce tiny scale/shear terms.
+function linear(q){
+ const [x,y,z,w]=q,xx=2*x*x,yy=2*y*y,zz=2*z*z,xy=2*x*y,xz=2*x*z,yz=2*y*z,wx=2*w*x,wy=2*w*y,wz=2*w*z;
+ return [1-(yy+zz),xy+wz,xz-wy,xy-wz,1-(xx+zz),yz+wx,xz+wy,yz-wx,1-(xx+yy)];
+}
+function applyLinear(m,v){const [x,y,z]=v;return [m[0]*x+m[3]*y+m[6]*z,m[1]*x+m[4]*y+m[7]*z,m[2]*x+m[5]*y+m[8]*z];}
+function multiplyLinear(a,b){return [...applyLinear(a,b.slice(0,3)),...applyLinear(a,b.slice(3,6)),...applyLinear(a,b.slice(6,9))];}
+function affineWorlds(joints,local){
+ const out=[];
+ for(let i=0;i<joints.length;i++){
+  const {t,q}=local[i],parent=joints[i].parent,p=parent<0?null:out[parent];
+  const norm=Math.hypot(...q);requireRig(Number.isFinite(norm)&&norm>0,"stored pose quaternion");
+  const orientation=q.map(v=>v/norm),m=linear(q);
+  const w=p?{t:add(p.t,applyLinear(p.linear,t)),q:qmul(p.q,orientation),linear:multiplyLinear(p.linear,m)}:{t:[...t],q:orientation,linear:m};
+  requireRig(vector(w.t,3,-32000,32000)&&w.linear.every(Number.isFinite)&&w.q.every(Number.isFinite),"world transform range");
+  out.push(w);
+ }
+ return out;
+}
+const jointDirection=(w,v)=>w.linear?applyLinear(w.linear,v):rotate(w.q,v);
+export function samplePose(rig,clipName=null,time=0,evaluation="stored"){
+ requireRig(evaluation==="stored"||evaluation==="ideal","pose evaluation mode");
+ const stored=evaluation==="stored",local=rig.joints.map(j=>({t:j.t,q:stored?j.storedRotation:j.q}));
  if(clipName!==null){
   const clip=rig.clips.find(c=>c.name===clipName);requireRig(clip&&finite(time,0,clip.duration),"unknown clip or sample time");
-  for(const track of clip.tracks)local[track.joint][track.path==="translation"?"t":"q"]=interpolate(track,time);
+  for(const track of clip.tracks)local[track.joint][track.path==="translation"?"t":"q"]=interpolate(track,time,stored);
  }
- const jointWorld=worlds(rig.joints,local),positions=new Float64Array(rig.positions.length*3),normals=rig.normals?new Float64Array(positions.length):null;
+ const jointWorld=stored?affineWorlds(rig.joints,local):worlds(rig.joints,local),positions=new Float64Array(rig.positions.length*3),normals=rig.normals?new Float64Array(positions.length):null;
  const transforms=jointWorld.map((w,i)=>({current:w,bind:rig.inverseBinds[i]}));
  for(let i=0;i<rig.positions.length;i++){
   const p=rig.positions[i],n=rig.normals?.[i];
   let out=[0,0,0],normal=[0,0,0];
-  // Correct only admitted Float32 rounding, without modifying source weights.
+  // Match r180 normalization into the Float32 skin-weight attribute in
+  // stored mode; ideal mode retains the earlier double-weight diagnostic.
   const weightSum=rig.weights[i].reduce((a,b)=>a+b,0);
   for(let k=0;k<4;k++){
-   const weight=rig.weights[i][k]/weightSum;if(weight===0)continue;
+   const weight=stored?Math.fround(rig.weights[i][k]*(1/weightSum)):rig.weights[i][k]/weightSum;if(weight===0)continue;
    const {current,bind}=transforms[rig.jointIndices[i][k]];
-   const x=add(rotate(current.q,bindVector(bind,p,1)),current.t);
+   const x=add(jointDirection(current,bindVector(bind,p,1)),current.t);
    out=out.map((v,j)=>v+x[j]*weight);
-   if(n){const y=rotate(current.q,bindVector(bind,n,0));normal=normal.map((v,j)=>v+y[j]*weight);}
+   if(n){const y=jointDirection(current,bindVector(bind,n,0));normal=normal.map((v,j)=>v+y[j]*weight);}
   }
   requireRig(vector(out,3,-33000,33000),"deformation coordinate bound");positions.set(out,i*3);
   if(normals){const len=Math.hypot(...normal);requireRig(len>1e-8,"collapsed skinned normal");normals.set(normal.map(v=>v/len),i*3);}
@@ -101,7 +142,7 @@ export function advisoryPose(rig,pose,profile){
  return {envelopes:profile.envelopes.map(e=>({name:e.name,contains:pose.bounds.min.every((v,k)=>v>=e.min[k]&&pose.bounds.max[k]<=e.max[k])})),
   attachments:profile.attachments.map(e=>{
    const i=rig.joints.findIndex(j=>j.name===e.joint);requireRig(i>=0,"unknown attachment joint "+e.joint);
-   const w=pose.jointWorld[i];return {name:e.name,joint:e.joint,region:e.region,positionM:add(w.t,rotate(w.q,e.offset))};
+   const w=pose.jointWorld[i];return {name:e.name,joint:e.joint,region:e.region,positionM:add(w.t,jointDirection(w,e.offset))};
   })};
 }
 export function compareRig(a,b,config=DEFAULT_RIG_PROFILE){

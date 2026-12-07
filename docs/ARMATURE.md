@@ -39,9 +39,17 @@ Limits: 16 MiB input and aggregate views, 50,000 vertices, 100,000 triangles,
 frames, 2 million vertex-frames per comparison input. Every clip has
 unique name and one LINEAR translation/rotation sampler per channel,
 strictly increasing finite times from zero, all channels reaching the
-same positive duration. Quaternion interpolation takes the shortest spherical arc. A chord-based
-angle and stable sinc weights retain accuracy near identity; no broad
-normalized-linear approximation is used.
+same positive duration. The default comparison and browser pose evaluator retain the raw stored
+Float32 rotation keys. Interpolation follows the pinned r180 quaternion
+interpolant (raw endpoints and machine-epsilon fallback), then composes
+actual affine joint linear maps down the hierarchy; a product of unit
+quaternions cannot represent accumulated rounding-induced scale/shear.
+Joint quaternion angles describe normalized orientation diagnostics only;
+positions, normals and attachment offsets use the composed linear maps.
+Stored mode matches r180 Float32 skin-weight normalization. A separate
+explicit `samplePose(..., "ideal")` diagnostic uses stable chord/sinc
+shortest-arc interpolation and double weights; it is not qualification
+or browser playback evidence.
 
 ## Native authoring, local import/export and comparison
 
@@ -64,9 +72,10 @@ Outputs are new files outside the checkout; originals remain unchanged.
 Roundtrip repacks the admitted JSON and binary, then re-admits and compares.
 Comparison reports bind source/candidate bytes, profile, implementation
 digests, runtime and SHA-256 of the compact JS JSON receipt before its seal.
-Algorithm identity `foundry.af005.cpu-rigid-lbs.v4` distinguishes corrected
+Algorithm identity `foundry.af005.cpu-rigid-lbs.v5` distinguishes corrected
 stored-bind, angular and spherical interpolation evaluation, and the
-precision-specific quaternion admission contract, from earlier receipts. Recompute old
+precision-specific quaternion admission contract and stored affine pose
+semantics, from earlier receipts. Recompute old
 numerical evidence before relying on it. Exit 0 numerical PASS, 2 FAIL/NOT RUN, 1 processing error. This is not
 authentication, promotion, or a general-purpose glTF exporter.
 
