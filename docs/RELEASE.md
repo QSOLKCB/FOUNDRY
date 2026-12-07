@@ -33,6 +33,18 @@ ARCHIVE_PIN="$(sha256sum "$WORK/foundry-1.0.0.zip" | cut -d' ' -f1)"
 uv run --offline --no-project python scripts/release.py verify "$WORK/foundry-1.0.0.zip" --sha256 "$ARCHIVE_PIN"
 ```
 
+For an independent native detached-distribution smoke (no promotion):
+
+```bash
+uv run --offline --no-project --with playwright==1.56.0 \
+  python scripts/smoke_distribution.py --evidence "$WORK/distribution-smoke"
+```
+
+This builds two archives from the same exact tree, compares the bytes,
+extracts one, verifies vendor/provenance, generates and inspects an
+original tetrahedron and renders its local SDK package through the
+extracted browser application. It cannot substitute for step 3.
+
 This pin is taken from your own trusted local build. A distributed
 archive must be checked against an independently trusted digest.
 To test extraction separately use release.py unpack ARCHIVE NEW-DIR

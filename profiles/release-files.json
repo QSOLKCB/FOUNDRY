@@ -117,6 +117,7 @@
     "scripts/smoke_armature.py",
     "scripts/smoke_catalogue.py",
     "scripts/smoke_cli.py",
+    "scripts/smoke_distribution.py",
     "scripts/smoke_foundry.py",
     "scripts/smoke_laboratory.py",
     "scripts/smoke_lod.py",

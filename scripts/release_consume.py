@@ -17,12 +17,19 @@ def main():
     from playwright.sync_api import sync_playwright
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--package',type=Path,required=True);p.add_argument('--sha256',required=True)
-    p.add_argument('--receipt',type=Path,required=True);a=p.parse_args()
+    p.add_argument('--receipt',type=Path,required=True)
+    p.add_argument('--original-fixture',action='store_true',help='standalone distribution smoke only, not promotion evidence')
+    a=p.parse_args()
     manifest=a.package/'manifest.json';raw=read(manifest,1024*1024)
     require(digest(raw)==a.sha256,'consumer manifest pin')
     m=json.loads(raw);asset=m['sourceSha256']
-    require(len(m['levels'])==1 and {x['path'] for x in m['resources']}=={'level-0.glb','receipt-0.json'},'consumer fixture resources')
-    files=[a.package/x for x in ('level-0.glb','receipt-0.json')]
+    names=('level-0.glb',) if a.original_fixture else ('level-0.glb','receipt-0.json')
+    require(len(m['levels'])==1 and {x['path'] for x in m['resources']}==set(names),'consumer fixture resources')
+    if a.original_fixture:
+        require(asset=='ae326002c5f4363c8e38b0cd6a5d939b7dd4801f6a6f5a00ec3e21f1b372d720' and not m['receipts'],'original fixture identity')
+    else:
+        require(len(m['receipts'])==1 and m['receipts'][0]['role']=='promotion' and m['receipts'][0]['subjectSha256']==asset,'promotion receipt reference')
+    files=[a.package/x for x in names]
     server=ThreadingHTTPServer(('127.0.0.1',0),FoundryHandler);threading.Thread(target=server.serve_forever,daemon=True).start()
     origin=f'http://127.0.0.1:{server.server_port}';errors=[];external=[]
     try:
@@ -55,6 +62,7 @@ def main():
                 require(not errors and not external and report()['simulation']==before['simulation'],'consumer cleanup/network/state')
                 r=publish_record(outside(a.receipt),{'format':'foundry.release-consumer.v1','status':'PASS',
                     'assetSha256':asset,'manifestSha256':a.sha256,'browser':browser.version,
+                    'scope':'original-fixture-only' if a.original_fixture else 'promoted-local-fixture',
                     'triangles':after['triangles'],'drawCalls':after['drawCalls'],'pixelColors':pixels['colors'],
                     'graphicsError':pixels['error'],'simulationUnchanged':True,'disposed':{'geometries':0,'textures':0},
                     'errors':errors,'external':external,'nativeGpuTiming':'NOT RUN'})

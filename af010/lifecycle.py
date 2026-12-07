@@ -150,7 +150,7 @@ def verify_lifecycle(work, expected, out, lifecycle_sha, who, archive_sha):
             read(folder/'receipt-0.json')==read(out/'promoted'/'promotion.json'),'SDK promoted bytes')
     c=read_json(out/'consumer.json');unseal(c)
     require(c['receiptSha256']==b['consumerSha256'] and c['format']=='foundry.release-consumer.v1'
-            and c['status']=='PASS' and c['assetSha256']==b['candidateSha256']
+            and c['status']=='PASS' and c['scope']=='promoted-local-fixture' and c['assetSha256']==b['candidateSha256']
             and c['manifestSha256']==b['sdkManifestSha256'] and c['errors']==c['external']==[]
             and c['triangles']==prep['candidateMetrics']['triangles'] and c['drawCalls']>0
             and c['pixelColors']>1 and c['graphicsError']==0 and c['simulationUnchanged'] is True

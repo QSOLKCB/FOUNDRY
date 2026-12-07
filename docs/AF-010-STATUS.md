@@ -26,3 +26,19 @@ Native AF-010 exact-head full Trust, standalone archive, original
 lifecycle and maintainer review remain pending. Author environment
 cannot resolve GitHub for native checkout; Bun/Blender unavailable.
 No release approval or independent comprehensive security audit claimed.
+
+Native standard-library release tests at c463fc75373d6b29fb45fe44fe998c4b6b55985a:
+5/5 PASS (0.466 s) against byte-verified distribution.py
+(b2629d55264f02a355121d756477c00c69a2a60d), approval.py
+(ddb2c5ccb9703679d1b38ab5b0534a96c3d4c6df), test_release.py
+(ce7d6c4a18d1b992028f42c43718086d38ee0d92), inherited exact store.py
+and package.py; local partial source, not full checkout. Tests exercised
+native ZIP determinism, extraction, traversal/pin/extra-file rejection,
+two independent Git-backed archive builds and explicit review rejection.
+The imported serve module in the partial harness was the earlier version
+before root LICENSE allowlisting; the release tests did not use its
+public file opening. Distribution and tested review modules unchanged
+in this final change. Added independent detached-distribution native
+browser smoke, which requires actual original tetrahedron loading and
+does not simulate promotion. This smoke and full owner lifecycle remain
+NOT RUN by author.
