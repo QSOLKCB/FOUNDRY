@@ -37,6 +37,10 @@ def main():
             spec, glb, copy, receipt = [folder / x for x in ("rig.json", "rig.glb", "roundtrip.glb", "comparison.json")]
             for command in (["template", spec], ["author", spec, glb], ["roundtrip", glb, copy], ["compare", glb, copy, receipt]):
                 subprocess.run(["bun", str(ROOT/"scripts/armature.js"), *map(str, command)], cwd=ROOT, check=True, timeout=60)
+            original = glb.read_bytes()
+            existing = copy.read_bytes()
+            repeated = subprocess.run(["bun", str(ROOT/"scripts/armature.js"), "roundtrip", str(glb), str(copy)], cwd=ROOT, capture_output=True, timeout=60)
+            require(repeated.returncode==1 and copy.read_bytes()==existing and glb.read_bytes()==original, "exclusive roundtrip publication")
             comparison = json.loads(receipt.read_text())
             require(comparison["numericalDisposition"]=="PASS", "roundtrip numerical comparison")
             expected = hashlib.sha256(glb.read_bytes()).hexdigest()

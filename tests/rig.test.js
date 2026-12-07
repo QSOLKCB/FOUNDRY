@@ -66,3 +66,16 @@ test("deformation, root motion, loop and material defects cannot pass",()=>{
  const d=hingeSpec();d.indices.reverse();
  expect(compareRig(a,admitRig(authorRig(d))).checks.correspondence.status).toBe("NOT RUN");
 });
+
+test("admitted rounding is normalized for rest; unweighted joint drift is still checked",()=>{
+ const a=hingeSpec();a.weights[0]=[.999995,0,0,0];
+ const r=admitRig(authorRig(a));
+ expect([...samplePose(r).positions]).toEqual(r.positions.flat());
+ const b=hingeSpec();b.jointIndices=b.positions.map(()=>[0,0,0,0]);
+ const c=hingeSpec();c.jointIndices=c.positions.map(()=>[0,0,0,0]);
+ c.clips[0].tracks[1].values[2]=[0,0,Math.SQRT1_2,Math.SQRT1_2];
+ const result=compareRig(admitRig(authorRig(b)),admitRig(authorRig(c)),{...DEFAULT_RIG_PROFILE,requireClosedLoop:true});
+ expect(result.checks.deformation.status).toBe("PASS");
+ expect(result.checks.jointRotation.status).toBe("FAIL");
+ expect(result.checks.absoluteJointLoopRotation.status).toBe("FAIL");
+});

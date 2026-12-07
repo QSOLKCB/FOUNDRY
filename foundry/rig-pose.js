@@ -25,8 +25,10 @@ export function samplePose(rig,clipName=null,time=0){
  for(let i=0;i<rig.positions.length;i++){
   const p=rig.positions[i],n=rig.normals?.[i];
   let out=[0,0,0],normal=[0,0,0];
+  // Correct only admitted Float32 rounding, without modifying source weights.
+  const weightSum=rig.weights[i].reduce((a,b)=>a+b,0);
   for(let k=0;k<4;k++){
-   const weight=rig.weights[i][k];if(weight===0)continue;
+   const weight=rig.weights[i][k]/weightSum;if(weight===0)continue;
    const {current,rest,iq}=transforms[rig.jointIndices[i][k]];
    const x=add(rotate(current.q,rotate(iq,sub(p,rest.t))),current.t);
    out=out.map((v,j)=>v+x[j]*weight);
@@ -89,7 +91,7 @@ export function compareRig(a,b,config=DEFAULT_RIG_PROFILE){
  check("restPose",rest.maximumM,profile.positionM);
  const restJoints=Math.max(...restA.jointWorld.map((w,i)=>distance(w.t,restB.jointWorld[i].t)));
  check("restJoints",restJoints,profile.positionM);
- let deform=0,root=0,loop=0,absoluteClosure=0,jointAngle=Math.max(...restA.jointWorld.map((w,i)=>angle(w.q,restB.jointWorld[i].q))),normalAngle=restA.normals&&restB.normals?normalDelta(restA.normals,restB.normals):null;
+ let deform=0,root=0,loop=0,absoluteClosure=0,jointMotion=0,jointLoop=0,jointLoopAngle=0,jointAngle=Math.max(...restA.jointWorld.map((w,i)=>angle(w.q,restB.jointWorld[i].q))),normalAngle=restA.normals&&restB.normals?normalDelta(restA.normals,restB.normals):null;
  const clips=[];
  for(const clip of a.clips){
   const rows=[];let first,last;
@@ -99,6 +101,7 @@ export function compareRig(a,b,config=DEFAULT_RIG_PROFILE){
    const delta=maxDelta(x.positions,y.positions),rootDelta=distance(sub(x.root,first[0].root),sub(y.root,first[1].root));
    deform=Math.max(deform,delta.maximumM);root=Math.max(root,rootDelta);
    jointAngle=Math.max(jointAngle,...x.jointWorld.map((w,j)=>angle(w.q,y.jointWorld[j].q)));
+   jointMotion=Math.max(jointMotion,...x.jointWorld.map((w,j)=>distance(w.t,y.jointWorld[j].t)));
    if(normalAngle!==null)normalAngle=Math.max(normalAngle,normalDelta(x.normals,y.normals));
    rows.push({time,...delta,rootMotionDeltaM:rootDelta,sourceBounds:x.bounds,candidateBounds:y.bounds,sourceAdvisory:advisoryPose(a,x,profile),candidateAdvisory:advisoryPose(b,y,profile)});
   }
@@ -109,13 +112,16 @@ export function compareRig(a,b,config=DEFAULT_RIG_PROFILE){
   loop=Math.max(loop,closure.maximumM);
   const sourceClosureM=maxDelta(x,u).maximumM,candidateClosureM=maxDelta(y,v).maximumM;
   absoluteClosure=Math.max(absoluteClosure,sourceClosureM,candidateClosureM);
-  clips.push({name:clip.name,duration:clip.duration,sourceClosureM,candidateClosureM,closureDeltaM:closure.maximumM,rows});
+  const jointClosures=first.map((f,k)=>({positionM:Math.max(...f.jointWorld.map((w,j)=>distance(w.t,last[k].jointWorld[j].t))),rotationDeg:Math.max(...f.jointWorld.map((w,j)=>angle(w.q,last[k].jointWorld[j].q)))}));
+  jointLoop=Math.max(jointLoop,...jointClosures.map(x=>x.positionM));
+  jointLoopAngle=Math.max(jointLoopAngle,...jointClosures.map(x=>x.rotationDeg));
+  clips.push({name:clip.name,duration:clip.duration,sourceClosureM,candidateClosureM,closureDeltaM:closure.maximumM,sourceJointClosure:jointClosures[0],candidateJointClosure:jointClosures[1],rows});
  }
  check("deformation",deform,profile.positionM);check("rootMotion",root,profile.rootM);check("loopDisplacement",loop,profile.loopM);
- check("jointRotation",jointAngle,profile.jointDeg);
+ check("jointRotation",jointAngle,profile.jointDeg);check("jointPosition",jointMotion,profile.positionM);
  if(normalAngle!==null)check("animatedNormals",normalAngle,profile.normalDeg);
  else checks.animatedNormals={status:!a.normals&&!b.normals?"NOT APPLICABLE":"NOT RUN",reason:"authored vertex normals absent on "+(!a.normals&&!b.normals?"both":"one")+" asset(s)"};
- if(profile.requireClosedLoop)check("absoluteLoopClosure",absoluteClosure,profile.loopM);
- else checks.absoluteLoopClosure={status:"NOT APPLICABLE",reason:"profile permits non-looping clips; closure distances still reported"};
+ if(profile.requireClosedLoop){check("absoluteLoopClosure",absoluteClosure,profile.loopM);check("absoluteJointLoopPosition",jointLoop,profile.loopM);check("absoluteJointLoopRotation",jointLoopAngle,profile.jointDeg);}
+ else for(const name of ["absoluteLoopClosure","absoluteJointLoopPosition","absoluteJointLoopRotation"])checks[name]={status:"NOT APPLICABLE",reason:"profile permits non-looping clips; closure distances still reported"};
  return {format:"foundry.rig-comparison.v1",profile,checks,rest,clips,numericalDisposition:Object.values(checks).some(c=>c.status==="FAIL")?"FAIL":Object.values(checks).some(c=>c.status==="NOT RUN")?"NOT RUN":"PASS",visualReview:"NOT RUN",intendedUseReview:"NOT RUN",redistributionReview:"NOT RUN"};
 }

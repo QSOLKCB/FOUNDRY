@@ -18,3 +18,10 @@ timings, private animated asset benchmark and owner reviews NOT RUN.
 First subset does not support arbitrary Blender exports, textures, scaled
 joints, morphs or different topology. No automatic rigging or animation
 promotion. See [contract](ARMATURE.md).
+
+Isolated V8 execution of five committed regression groups at
+a220b63fa802ce7ed04bdeb6d8da8eb7a1a06f38 passed 54 assertions using only UTF-8
+and assertion adapters; armature browser and CLI source syntax compiled
+with module imports removed. This is not native Bun/Chromium execution.
+The subsequent corrective commit adds admitted rounding normalization,
+independent joint loop closure and an exclusive-publication regression.

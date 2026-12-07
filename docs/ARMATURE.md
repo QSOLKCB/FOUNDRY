@@ -12,6 +12,7 @@ parent-first named joint hierarchy, separate mesh and skeleton roots. Rigid
 joint translations and unit quaternions only; no scale, matrix transforms,
 morphs, compressed/external resources or cameras. Up to 32 joints, four
 influences per vertex, finite Float32 weights summing to one within 1e-5,
+weights normalized within that admitted rounding tolerance during evaluation,
 unsigned packed joint indices (including zero-weight slots), explicitly
 supplied Float32 MAT4 inverse binds matching the inverse rigid rest transforms
 within 1e-5. Packed accessors only, no sharing of accessors or unused
@@ -67,10 +68,11 @@ general surface correspondence proof; clips must match by name and duration,
 joints by name and hierarchy. The caller is responsible for the declared
 vertex correspondence. Compare rest vertices/joint positions, sampled
 deformed vertices (maximum and RMS), root translation relative to first
-pose, joint angular disagreement, weighted authored-normal angular
+pose, sampled joint position and angular disagreement, weighted authored-normal angular
 disagreement when present, loop-displacement agreement and exact supported
 material factors. Absolute loop closure is measured for both assets and is
-a mandatory check only when the profile requires it. Sampling is not a
+a mandatory check only when the profile requires it. Joint translation and
+rotation closure are also measured independently, including unweighted joints. Sampling is not a
 continuous-time bound. Both missing authored normals are NOT APPLICABLE;
 one missing is NOT RUN. Texture, UV and arbitrary retopology unsupported.
 
