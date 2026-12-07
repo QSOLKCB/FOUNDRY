@@ -90,7 +90,7 @@ def envelope_metrics(points, definitions):
     return rows
 
 
-def compare(source,candidate,profile):
+def compare(source,candidate,profile,observe=None):
     profile=validate(profile); thresholds=profile['thresholds']; checks={}
     def check(name,value,limit,lower=False):
         checks[name]={'value':value,'threshold':limit,'operator':'>=' if lower else '<=',
@@ -126,6 +126,8 @@ def compare(source,candidate,profile):
     sb,ib,wb=sample(b,ba,bv,profile['samples'],profile['seed']+1)
     at,bt=BVH(a,av),BVH(b,bv)
     ab,ab_ids,ab_w,ab_work=bt.query(sa);bb,ba_ids,ba_w,ba_work=at.query(sb)
+    if observe is not None:
+        observe.samples(sa,ab,sb,bb)
     directions=[]
     for label,d,n1,n2,work in [('sourceToCandidate',ab,an[ia],bn[ab_ids],ab_work),('candidateToSource',bb,bn[ib],an[ba_ids],ba_work)]:
         row={'direction':label,'distanceM':stats(d),'faceNormalDegrees':stats(angles(n1,n2)), 'work':int(work)}
@@ -140,7 +142,8 @@ def compare(source,candidate,profile):
         check('authoredNormals',max(x['authoredNormalDegrees']['p95'] for x in directions),thresholds['authoredNormalP95Deg'])
     else:
         unavailable('authoredNormals','both assets lack authored normals' if np.isnan(na).all() and np.isnan(nb).all() else 'one or both assets lack complete authored normals',np.isnan(na).all() and np.isnan(nb).all())
-    sil=silhouettes(a,b,av,bv,profile['views'],profile['resolution'])
+    sil=silhouettes(a,b,av,bv,profile['views'],profile['resolution'],
+                    observe.masks if observe is not None else None)
     check('silhouette',min(x['iou'] for x in sil) if all(x['iou'] is not None for x in sil) else None,thresholds['silhouetteMinIoU'],True)
     app_a,err_a=appearance(source); app_b,err_b=appearance(candidate); tex=None
     if err_a or err_b:
