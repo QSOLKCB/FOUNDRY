@@ -14,8 +14,7 @@ sys.path.insert(0,str(ROOT))
 from af003.engine import sweep, CAPS, read_json, canonical, publish
 
 
-def fixture(path):
-    side=16
+def fixture(path, side=16):
     xyz=[(x/side,y/side,0.) for y in range(side+1) for x in range(side+1)]
     position=struct.pack('<'+'f'*(3*len(xyz)),*(v for point in xyz for v in point))
     normals=struct.pack('<'+'f'*(3*len(xyz)),*([0.,0.,1.]*len(xyz)))
@@ -40,10 +39,20 @@ def fixture(path):
     path.write_bytes(struct.pack('<III',0x46546c67,2,28+len(j)+len(raw))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(raw),0x004e4942)+raw)
 
 
+def smoke_profile():
+    profile=read_json(ROOT/'profiles/equivalence-default.json')
+    # The XY grid has zero projected area at yaw 90/270. Substitute
+    # oblique views before generating candidates; keep the mandatory IoU gate.
+    profile.update(samples=1024,resolution=128,
+                   views=[[0,0],[45,0],[60,0],[135,0],[180,0],[225,0],
+                          [240,0],[315,0],[45,30],[135,30],[225,-20],[315,-20]])
+    return profile
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--receipt',type=Path,required=True);args=p.parse_args()
     plan={'format':'foundry.optimisation-plan.v1','budget':dict(CAPS),'targets':[{'triangles':192,'dimension':512},{'triangles':96,'dimension':512}],'repeat':2,'timeoutSeconds':120}
-    profile=read_json(ROOT/'profiles/equivalence-default.json');profile.update(samples=1024,resolution=128)
+    profile=smoke_profile()
     with tempfile.TemporaryDirectory() as tmp:
         folder=Path(tmp);source=folder/'grid.glb';fixture(source)
         original=hashlib.sha256(source.read_bytes()).hexdigest()

@@ -39,3 +39,9 @@ All extended budgets pass. Eleven numeric checks PASS, authored normals NOT RUN,
 ## Outstanding
 
 Native Bun and Blender qualification (including the new original-fixture sweep and private multi-target transformations), CI startup diagnostic, cross-platform execution, maintainer visual/intended-use/rights review and exact release-package acceptance. No change to existing Pages workflow, AF-001/002 algorithms or vendor sources. No claim of exact UV seam preservation, general multi-material equivalence or certified global geometric error. No release, tag, merge, deployment or downstream modification performed by this PR.
+
+## P1 review correction — planar smoke views
+
+The native smoke uses an XY-plane grid, for which yaw 90 and 270 produce empty unions. Reproduced using the actual original 512-triangle grid and unchanged AF-002/003 engine: default views yield mandatory silhouette NOT RUN for an identical input. The smoke-only profile now substitutes yaw 60 and 240, retaining all 12 views and unchanged thresholds. The default general-purpose equivalence profile and the empty-union gate are unchanged. The generated fixture accepts an optional subdivision count for regression use; its native smoke default remains 16.
+
+Native Python 3.13.5: 10/10 AF-003 groups (3.148 s), 14/14 AF-002 groups (6.644 s). The new regression uses the actual smoke profile and admitted original 512-, 128- and 32-triangle grids; every view has nonzero union, minimum IoU 1.0, all three numerical assessments eligible. A missing-half decoded surface fails the silhouette check and overall disposition. The old profile still produces NOT RUN at exactly the two edge-on views. Actual inspector exercised via temporary Node 22.16.0 adapter; native Bun and actual Blender unavailable, native decimation remains NOT RUN. Tested source blobs: smoke 6d444def6647c3ca838077b6c33fd21ee0c8e6d2, tests 63f166a73ee73a88e92b81f047e3f56fc7353e72. No production gates weakened.

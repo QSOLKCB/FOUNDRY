@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 import numpy as np
 from af003 import engine as e
+from scripts.smoke_optimisation import fixture, smoke_profile
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'af002'))
 from test_equivalence import synthetic, profile
@@ -57,6 +58,38 @@ class EngineTests(unittest.TestCase):
             out.write_bytes(item)
         with patch.object(e,'blender_info',return_value=self.backend),patch.object(e,'transform',side_effect=worker):
             return e.sweep(self.source,self.folder/'run',p or plan(),profile())
+
+    def test_planar_native_smoke_views(self):
+        source=self.folder/'grid.glb';fixture(source)
+        a=source.read_bytes();ar=e.admit(a)
+        p=smoke_profile()
+        self.assertEqual(len(p['views']),12)
+        self.assertEqual(p['thresholds'],e.read_json(e.ROOT/'profiles/equivalence-default.json')['thresholds'])
+        # Demonstrate the original false negative with the actual grid.
+        old=e.read_json(e.ROOT/'profiles/equivalence-default.json')
+        old.update(samples=p['samples'],resolution=p['resolution'])
+        budget=plan();budget['budget']['triangles']=512
+        for side in (16,8,4):
+            candidate=self.folder/f'grid-{side}.glb';fixture(candidate,side)
+            b=candidate.read_bytes();br=e.admit(b)
+            result=e.assess(a,ar,b,br,budget,p)
+            eq=result['equivalence']
+            self.assertTrue(result['eligible'],eq['checks'])
+            self.assertEqual(eq['checks']['silhouette']['status'],'PASS')
+            self.assertTrue(all(row['union']>0 and row['iou']>=p['thresholds']['silhouetteMinIoU']
+                                for row in eq['silhouettes']))
+        old_eq=e.assess(a,ar,a,ar,budget,old)['equivalence']
+        self.assertEqual(old_eq['checks']['silhouette']['status'],'NOT RUN')
+        self.assertEqual([(r['yaw'],r['elevation']) for r in old_eq['silhouettes'] if r['iou'] is None],
+                         [(90,0),(270,0)])
+        # Corrected profile still rejects lost coverage, not just empty unions.
+        decoded=e.decode_admitted(a,ar)
+        bad=dict(decoded)
+        for key in ('triangles','uv','normals','material'):
+            bad[key]=decoded[key][:256]
+        fault=e.compare(decoded,bad,p)
+        self.assertEqual(fault['checks']['silhouette']['status'],'FAIL')
+        self.assertEqual(fault['numericalDisposition'],'FAIL')
 
     def test_plan_bounds(self):
         for key,value in [('repeat',3),('timeoutSeconds',0),('targets',[])]:
