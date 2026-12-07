@@ -88,11 +88,27 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
    if(sourceVertices>PREVIEW.vertices||sourceTriangles>PREVIEW.triangles)fail("source mesh budget");
    if(ix){
     if(ix.type!=="SCALAR"||![5121,5123,5125].includes(ix.componentType))fail("index type");
-    const v=views[ix.bufferView],offset=start+(v.byteOffset??0)+(ix.byteOffset??0),step=v.byteStride??sizes[ix.componentType];
+    const v=views[ix.bufferView];
+    // Element buffers are packed: WebGL drawElements has no index stride.
+    if(v.byteStride!==undefined)fail("strided index accessor");
+    const offset=start+(v.byteOffset??0)+(ix.byteOffset??0),step=sizes[ix.componentType];
     for(let i=0;i<ix.count;i++){const o=offset+i*step,n=ix.componentType===5121?d.getUint8(o):ix.componentType===5123?d.getUint16(o,true):d.getUint32(o,true);if(n>=pos.count)fail("index out of range");}
    }
    const v=views[pos.bufferView],offset=start+(v.byteOffset??0)+(pos.byteOffset??0),step=v.byteStride??12;
-   for(let i=0;i<pos.count;i++)for(let k=0;k<3;k++){const n=d.getFloat32(offset+i*step+k*4,true);if(!Number.isFinite(n)||Math.abs(n)>1e6)fail("position range");}
+   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+   for(let i=0;i<pos.count;i++)for(let k=0;k<3;k++){
+    const n=d.getFloat32(offset+i*step+k*4,true);
+    if(!Number.isFinite(n)||Math.abs(n)>1e6)fail("position range");
+    if(n<lo[k])lo[k]=n;if(n>hi[k])hi[k]=n;
+   }
+   // GLTFLoader derives culling bounds from accessor metadata, not the
+   // position buffer. glTF FLOAT bounds are interpreted at Float32 precision.
+   for(const [declared,actual] of [[pos.min,lo],[pos.max,hi]]){
+    if(!Array.isArray(declared)||declared.length!==3||
+       declared.some((n,k)=>typeof n!=="number"||!Number.isFinite(n)||Math.fround(n)!==actual[k]))
+     fail("POSITION bounds disagree with data");
+   }
+   if(pos.min.some((n,k)=>n>pos.max[k]))fail("POSITION bounds disagree with data");
    triangles+=count/3;vertices+=pos.count;primitives++;
   }
   return {triangles,vertices,primitives};
