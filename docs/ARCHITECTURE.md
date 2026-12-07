@@ -49,3 +49,7 @@ The local CLI passes immutable bytes to the existing AF-001 inspector on stdin, 
 ## AF-003 controlled search
 
 The Python orchestration layer invokes the existing Blender worker on isolated snapshots, re-admits actual outputs, applies extended budgets and calls AF-002 without a new numerical algorithm. It ranks eligible outputs by actual triangle count, bytes and trial ID. Local receipts record repeated trial hashes; reviewed promotion validates the exact source/candidate/profile and recomputes the entire comparison. No renderer or Pages deployment change, and no automatic public export. See [optimisation](OPTIMISATION.md).
+
+## AF-004 Model Laboratory
+
+The comparison page uses one pinned renderer, two panes with one camera and common raw-union display transform, bounded aggregate admission or one-resident switching, and AF-002 observations exported directly from the numerical query and raster. Local bundle integrity and exact selected identity are checked before overlays; no browser-generated numerical qualification or approval. See [laboratory contract](LABORATORY.md).

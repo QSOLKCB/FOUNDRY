@@ -35,11 +35,11 @@
       "sourceSha256": "946721f7a42d089404e240e9c4c135e81452e02cd42720d8c7e41a65ec700b47",
       "sourceBytes": 7527,
       "destination": "scripts/smoke_foundry.py",
-      "gitBlobSha1": "e03ffd104176a26b4832ffa3d21980267651324b",
-      "sha256": "b9f1635ccaaf949bb6d31912a42dd442310b77e900dcc69be69ab077d25fea14",
-      "bytes": 10846,
+      "gitBlobSha1": "3341f5898d1e6f30dcf57d8c377c12449e8317b1",
+      "sha256": "c9f44574fccbe9e6618e9251da87544108bb85c9333dbb48b4573f095ef5faa1",
+      "bytes": 10894,
       "licence": "Apache-2.0",
-      "changes": "Standalone server, configurable profile, real textured synthetic fixture, render and file identity assertions"
+      "changes": "Standalone server, configurable profile, real textured synthetic fixture, render and file identity assertions; AF-004 CSP-compatible function predicates in browser smoke"
     },
     {
       "source": "tests/foundry-bounds.test.js",

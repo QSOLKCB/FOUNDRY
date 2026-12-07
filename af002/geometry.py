@@ -198,7 +198,7 @@ def raster(projected, valid, size):
     return mask
 
 
-def silhouettes(a,b,va,vb,views,size):
+def silhouettes(a,b,va,vb,views,size,observe=None):
     rows=[]
     for yaw,elevation in views:
         az,el=np.radians([yaw,elevation])
@@ -214,6 +214,8 @@ def silhouettes(a,b,va,vb,views,size):
         center=(lo+hi)/2
         ma=raster((pa-center)*(size-4)/span+size/2,va,size)
         mb=raster((pb-center)*(size-4)/span+size/2,vb,size)
+        if observe is not None:
+            observe(ma,mb)
         union=int(np.count_nonzero(ma|mb))
         rows.append(dict(yaw=yaw,elevation=elevation,union=union,
                          intersection=int(np.count_nonzero(ma&mb)),
