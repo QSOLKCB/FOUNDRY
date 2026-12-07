@@ -1,6 +1,6 @@
 # Architecture — independent visual asset engineering
 
-Status: planned contracts. AF-001 ports the existing BlackSector Foundry; later milestones add capabilities in ROADMAP.md. No runtime module is delivered by the documentation PR.
+Status: AF-001 implementation candidate. Static admission, profiles, local preview, pending conversion and resource ownership have been ported; equivalence, promotion and later capabilities remain planned. See [status](AF-001-STATUS.md).
 
 ## Boundaries
 
@@ -8,7 +8,7 @@ Status: planned contracts. AF-001 ports the existing BlackSector Foundry; later 
 | --- | --- |
 | Admission | Static GLB header, JSON/BIN, bounded buffers, accessors, mesh and texture accounting; deterministic error reasons |
 | Provenance | Immutable source and candidate digests, source origin, tool/config identity, review evidence |
-| Transformation | Optional local Blender and later measured algorithms; staged outputs and receipts, no implicit promotion |
+| Transformation | Supported local Blender CLI and later measured algorithms; staged outputs and receipts, no implicit promotion |
 | Equivalence | Engine-independent geometry and texture comparison in a declared frame; AF-002 |
 | Laboratory | Local Three.js presentation, explicit resource ownership, actual selected file identity |
 | Qualification | Profile-specific decisions, independent evidence and explicit maintainer review |
@@ -30,7 +30,7 @@ Retain the narrow donor layout during AF-001 unless a concrete portability issue
 
 ## Coordinate and resource contracts
 
-GLB/glTF 2.0 is the initial subset; unsupported formats, animation, skinning and compression are explicit rejections until separately qualified. Source transforms, orientation, units, pivot and reference frame must be documented. Preview fitting is a presentation transform and must not erase measured differences between source and candidate. User-selectable profiles replace BlackSector's fixed humanoid assumptions.
+GLB/glTF 2.0 is the initial subset; unsupported formats, animation, skinning and compression are explicit rejections until separately qualified. Source transforms, orientation, units, pivot and reference frame must be documented. Preview fitting is a presentation transform and must not erase measured differences between source and candidate. The laboratory records original bounds and uniform displayed scale/translation; longest-axis or height fitting and optional independent advisory envelope are configurable. Custom budget profiles are bounded by the conservative inherited ceilings.
 
 Initial inherited browser caps are 16 Mi decoded image pixels and separately 16 Mi conservatively counted texture-instance pixels, plus device texture dimensions and bounded file, geometry and hierarchy counts. Offline metadata inspection may describe larger sources under its separate cap without decoding. These are initial estimates, not measured memory guarantees. Reassess profile limits when both models are displayed simultaneously. Pin-specific parser ownership hooks require regression testing on every dependency update. Failures must not appear as successfully loaded incomplete models.
 
@@ -40,4 +40,4 @@ AF-002 defines deterministic samples, common coordinate frames, triangle-distanc
 
 ## Offline and publication boundary
 
-Keep private files outside the repository and, wherever possible, outside the served directory. Browser file selection must not upload assets. Public release packaging is an explicit allowlist, not a recursive copy of a working directory; exclude ignored local data, evidence not approved for release and unfinished candidates. Downstream projects consume qualified, versioned manifests, not live mutable Foundry state.
+Keep private files outside the repository. The local loopback server uses an explicit file allowlist, rejects private paths and symlinks, and does not expose directory listings. Browser file selection must not upload assets. Public release packaging is an explicit allowlist, not a recursive copy of a working directory; exclude ignored local data, evidence not approved for release and unfinished candidates. Downstream projects consume qualified, versioned manifests, not live mutable Foundry state.
