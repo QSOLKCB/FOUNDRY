@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import {RIG_LIMITS,requireRig,integer,vector,qnorm,worlds,inverseBind,packGLB,admitRig} from "./rig-format.js";
+import {RIG_LIMITS,requireRig,integer,finite,vector,qnorm,worlds,inverseBind,packGLB,admitRig} from "./rig-format.js";
 const f=(o,keys)=>o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).sort().join(",")===[...keys].sort().join(",");
 export function authorRig(spec){
  requireRig(f(spec,["format","joints","positions","indices","normals","jointIndices","weights","appearance","clips"])&&spec.format==="foundry.rig-author.v1","author schema");
@@ -10,7 +10,7 @@ export function authorRig(spec){
  requireRig(Array.isArray(indices)&&integer(indices.length,3,RIG_LIMITS.triangles*3)&&indices.length%3===0&&indices.every(i=>integer(i,0,n-1)),"author indices");
  requireRig(normals===null||Array.isArray(normals)&&normals.length===n&&normals.every(v=>vector(v,3,-1,1)),"author normals");
  requireRig(Array.isArray(jointIndices)&&jointIndices.length===n&&jointIndices.every(v=>Array.isArray(v)&&v.length===4&&v.every(i=>integer(i,0,joints.length-1)))&&Array.isArray(weights)&&weights.length===n&&weights.every(v=>vector(v,4,0,1)),"author influences");
- requireRig(f(appearance,["baseColorFactor","metallicFactor","roughnessFactor","doubleSided"]),"author appearance");
+ requireRig(f(appearance,["baseColorFactor","metallicFactor","roughnessFactor","doubleSided"])&&vector(appearance.baseColorFactor,4,0,1)&&appearance.baseColorFactor[3]===1&&finite(appearance.metallicFactor,0,1)&&finite(appearance.roughnessFactor,0,1)&&typeof appearance.doubleSided==="boolean","author appearance");
  requireRig(Array.isArray(clips)&&integer(clips.length,1,RIG_LIMITS.clips),"author clips");
  let channels=0,keys=0;
  for(const c of clips){

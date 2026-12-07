@@ -1,16 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 import {RIG_LIMITS,requireRig,finite,vector,worlds,rotate,add,sub} from "./rig-format.js";
-export const RIG_POSE_ALGORITHM="foundry.af005.cpu-rigid-lbs.v2";
+export const RIG_POSE_ALGORITHM="foundry.af005.cpu-rigid-lbs.v3";
 // glTF stores MAT4 column-major. Directions use w=0, positions use w=1.
 function bindVector(m,p,w){
  const [x,y,z]=p;
  return [m[0]*x+m[4]*y+m[8]*z+m[12]*w,m[1]*x+m[5]*y+m[9]*z+m[13]*w,m[2]*x+m[6]*y+m[10]*z+m[14]*w];
 }
+// sin(x)/x evaluated without a singularity at zero. The small-angle
+// polynomial is accurate to double precision on this interval; it is
+// not a substitution of normalized linear interpolation for SLERP.
+function sinc(x){
+ if(Math.abs(x)<1e-4){const x2=x*x;return 1-x2/6+x2*x2/120;}
+ return Math.sin(x)/x;
+}
 function slerp(a,b,u){
- let dot=a.reduce((s,x,i)=>s+x*b[i],0);if(dot<0){b=b.map(x=>-x);dot=-dot;}
- let q;
- if(dot>.9995)q=a.map((v,i)=>v+(b[i]-v)*u);
- else{const angle=Math.acos(Math.min(1,dot)),s=Math.sin(angle);q=a.map((v,i)=>(v*Math.sin((1-u)*angle)+b[i]*Math.sin(u*angle))/s);}
+ if(a.reduce((s,x,i)=>s+x*b[i],0)<0)b=b.map(x=>-x);
+ if(u===0)return a;if(u===1)return b;
+ const difference=Math.hypot(...a.map((v,i)=>v-b[i]));
+ if(difference===0)return a;
+ // Chord lengths preserve tiny angles even when the dot rounds to one.
+ const sum=Math.hypot(...a.map((v,i)=>v+b[i]));
+ const theta=2*Math.atan2(difference,sum),denominator=sinc(theta);
+ const wa=(1-u)*sinc((1-u)*theta)/denominator,wb=u*sinc(u*theta)/denominator;
+ const q=a.map((v,i)=>wa*v+wb*b[i]);
  const n=Math.hypot(...q);return q.map(x=>x/n);
 }
 function interpolate(track,time){

@@ -21,7 +21,9 @@ and the linear part for authored normal directions (no bind translation
 for normals), not reconstructed ideal inverses. Joint defaults apply
 only to omitted transforms; explicit null is rejected. Packed accessors only, no sharing of accessors or unused
 accessors; actual extrema checked when present. One opaque solid PBR
-material; no textures, transparency or UV fidelity claim. Optional unit
+material; numeric factors default only when omitted, and explicit null
+is rejected (including other optional skeletal fields). No textures,
+transparency or UV fidelity claim. Optional unit
 authored normals. A static geometry projection reuses the unchanged AF-001
 admission rules and retains all buffer-view declarations. AF-001 to AF-004
 still reject animated GLBs; AF-003 promotion is not applicable.
@@ -31,7 +33,9 @@ Limits: 16 MiB input and aggregate views, 50,000 vertices, 100,000 triangles,
 frames, 2 million vertex-frames per comparison input. Every clip has
 unique name and one LINEAR translation/rotation sampler per channel,
 strictly increasing finite times from zero, all channels reaching the
-same positive duration. Quaternion interpolation takes the shortest arc.
+same positive duration. Quaternion interpolation takes the shortest spherical arc. A chord-based
+angle and stable sinc weights retain accuracy near identity; no broad
+normalized-linear approximation is used.
 
 ## Native authoring, local import/export and comparison
 
@@ -54,8 +58,8 @@ Outputs are new files outside the checkout; originals remain unchanged.
 Roundtrip repacks the admitted JSON and binary, then re-admits and compares.
 Comparison reports bind source/candidate bytes, profile, implementation
 digests, runtime and SHA-256 of the compact JS JSON receipt before its seal.
-Algorithm identity `foundry.af005.cpu-rigid-lbs.v2` distinguishes corrected
-stored-bind and angular evaluation from earlier receipts. Recompute old
+Algorithm identity `foundry.af005.cpu-rigid-lbs.v3` distinguishes corrected
+stored-bind, angular and spherical interpolation evaluation from earlier receipts. Recompute old
 numerical evidence before relying on it. Exit 0 numerical PASS, 2 FAIL/NOT RUN, 1 processing error. This is not
 authentication, promotion, or a general-purpose glTF exporter.
 

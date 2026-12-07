@@ -85,24 +85,31 @@ export function admitRig(buffer){
   const parent=i===0?-1:parents.get(id);
   requireRig(i===0?!parents.has(id):integer(parent,0,i-1),"joint hierarchy must be connected and parent-first");
   joints.push({name:n.name,parent,t:[...t],q:qnorm(q)});
-  for(const child of list(n.children??[],0,RIG_LIMITS.joints,"children")){
+  for(const child of list(n.children===undefined?[]:n.children,0,RIG_LIMITS.joints,"children")){
    requireRig(jointIds.indexOf(child)>i&&!parents.has(child),"cyclic/shared/invalid joint");
    parents.set(child,i);
   }
  }
  requireRig(fields(mesh,["name","primitives"],["primitives"]),"mesh fields");
  const prim=list(mesh.primitives,1,1,"one primitive required")[0];
- requireRig(fields(prim,["attributes","indices","material","mode"],["attributes","material"])&&(prim.mode??4)===4&&prim.material===0&&fields(prim.attributes,["POSITION","NORMAL","JOINTS_0","WEIGHTS_0"],["POSITION","JOINTS_0","WEIGHTS_0"]),"primitive subset");
+ requireRig(fields(prim,["attributes","indices","material","mode"],["attributes","material"])&&(prim.mode===undefined?4:prim.mode)===4&&prim.material===0&&fields(prim.attributes,["POSITION","NORMAL","JOINTS_0","WEIGHTS_0"],["POSITION","JOINTS_0","WEIGHTS_0"]),"primitive subset");
  const material=list(g.materials,1,1,"one material")[0];
  requireRig(fields(material,["name","pbrMetallicRoughness","doubleSided"],["pbrMetallicRoughness"])&&(material.doubleSided===undefined||typeof material.doubleSided==="boolean"),"solid material only");
  const pbr=material.pbrMetallicRoughness;
- requireRig(fields(pbr,["baseColorFactor","metallicFactor","roughnessFactor"])&&vector(pbr.baseColorFactor??[1,1,1,1],4,0,1)&&(pbr.baseColorFactor??[1,1,1,1])[3]===1&&finite(pbr.metallicFactor??1,0,1)&&finite(pbr.roughnessFactor??1,0,1),"opaque PBR material");
- const appearance={baseColorFactor:pbr.baseColorFactor??[1,1,1,1],metallicFactor:pbr.metallicFactor??1,roughnessFactor:pbr.roughnessFactor??1,doubleSided:material.doubleSided??false};
+ requireRig(fields(pbr,["baseColorFactor","metallicFactor","roughnessFactor"]),"opaque PBR material");
+ const appearance={
+  baseColorFactor:pbr.baseColorFactor===undefined?[1,1,1,1]:pbr.baseColorFactor,
+  metallicFactor:pbr.metallicFactor===undefined?1:pbr.metallicFactor,
+  roughnessFactor:pbr.roughnessFactor===undefined?1:pbr.roughnessFactor,
+  doubleSided:material.doubleSided===undefined?false:material.doubleSided
+ };
+ requireRig(vector(appearance.baseColorFactor,4,0,1)&&appearance.baseColorFactor[3]===1&&finite(appearance.metallicFactor,0,1)&&finite(appearance.roughnessFactor,0,1),"opaque PBR material");
  const buffers=list(g.buffers,1,1,"buffer count");
  requireRig(fields(buffers[0],["byteLength"],["byteLength"])&&integer(buffers[0].byteLength,1,bin.length)&&bin.length-buffers[0].byteLength<=3,"buffer length");
  const views=list(g.bufferViews,1,256,"view count"),accessors=list(g.accessors,1,256,"accessor count");
  let total=0;
  for(const v of views){
+  requireRig(v&&v.byteOffset!==null,"packed buffer view");
   requireRig(fields(v,["buffer","byteOffset","byteLength","target"],["buffer","byteLength"])&&v.buffer===0&&integer(v.byteOffset??0,0,buffers[0].byteLength)&&integer(v.byteLength,1,buffers[0].byteLength-(v.byteOffset??0))&&((v.byteOffset??0)%4===0)&&(v.target===undefined||[34962,34963].includes(v.target)),"packed buffer view");
   total+=v.byteLength;requireRig(total<=RIG_LIMITS.bytes,"aggregate view budget");
  }
@@ -111,7 +118,7 @@ export function admitRig(buffer){
   const a=get(accessors,id,"accessor index");
   requireRig(fields(a,["bufferView","byteOffset","componentType","count","type","min","max"],["bufferView","componentType","count","type"])&&a.type===type&&types.includes(a.componentType)&&integer(a.count,1,max)&&(count===undefined||a.count===count),"accessor format");
   requireRig(!used.has(id),"shared accessor unsupported");used.add(id);
-  const v=get(views,a.bufferView,"accessor view"),w=widths[type],s=sizes[a.componentType],o=a.byteOffset??0;
+  const v=get(views,a.bufferView,"accessor view"),w=widths[type],s=sizes[a.componentType],o=a.byteOffset===undefined?0:a.byteOffset;
   requireRig(integer(o,0,v.byteLength)&&o%s===0&&o+a.count*w*s<=v.byteLength,"accessor range/alignment");
   const startByte=start+(v.byteOffset??0)+o,values=new Array(a.count);
   for(let i=0;i<a.count;i++){
@@ -160,7 +167,7 @@ export function admitRig(buffer){
    const joint=jointIds.indexOf(ch.target.node),path=ch.target.path,key=joint+":"+path;
    requireRig(joint>=0&&["translation","rotation"].includes(path)&&!targets.has(key),"unsupported/duplicate animation target");targets.add(key);
    const s=get(samplers,ch.sampler,"sampler index");
-   requireRig(fields(s,["input","output","interpolation"],["input","output"])&&(s.interpolation??"LINEAR")==="LINEAR","LINEAR channels only");
+   requireRig(fields(s,["input","output","interpolation"],["input","output"])&&(s.interpolation===undefined?"LINEAR":s.interpolation)==="LINEAR","LINEAR channels only");
    const times=read(s.input,"SCALAR",[5126],RIG_LIMITS.keys).map(v=>v[0]);
    requireRig(accessors[s.input].min!==undefined&&accessors[s.input].max!==undefined,"animation time extrema required");
    keys+=times.length;requireRig(keys<=RIG_LIMITS.keys&&times.length>=2&&times[0]===0&&times.every((v,i)=>finite(v,0,RIG_LIMITS.duration)&&(i===0||v>times[i-1])),"clip timing/key budget");

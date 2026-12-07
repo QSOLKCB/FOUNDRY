@@ -69,3 +69,18 @@ preview of normal-less geometry. Numerical algorithm identity advances
 to v2; earlier receipt evidence is historical. Added targeted regressions
 and a native browser two-face wedge at rest and in motion. No thresholds,
 static admission, vendor files or security policy weakened.
+
+## Second review correction
+
+At 93b826f0841bae1eb311097971c73efb8851398a, isolated V8 reproduction confirmed
+explicit null base-colour, metallic and roughness factors were silently
+defaulted in admission/authoring and compared PASS against explicit
+defaults. Also reproduced equivalent key subdivision reporting
+0.0014376313227473353 m deformation (FAIL against 0.001 m).
+Use omitted-only PBR defaults and validate authored factors before
+encoding; close the same null-default loophole for optional children,
+primitive mode, offsets and interpolation. Use shortest-arc spherical
+interpolation with chord-derived angle and stable sinc weights,
+including near-identity rotations. Algorithm identity advances to v3.
+Added regression fixtures for both findings, analytic planar rotation
+and near-identity/sign-equivalent motion. Native validation pending.

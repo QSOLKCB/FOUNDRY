@@ -138,3 +138,57 @@ test("zero angular thresholds pass identical and sign-equivalent rotations and d
  expect(altered.checks.jointRotation.value>0).toBe(true);
  expect(altered.checks.jointRotation.status).toBe("FAIL");
 });
+
+test("explicit null PBR factors reject in import and authoring; omitted defaults and zero survive",()=>{
+ const defaults={baseColorFactor:[1,1,1,1],metallicFactor:1,roughnessFactor:1};
+ for(const key of Object.keys(defaults)){
+  expect(()=>admitRig(corrupt(g=>{g.materials[0].pbrMetallicRoughness[key]=null;}))).toThrow("opaque PBR material");
+  const spec=hingeSpec();spec.appearance[key]=null;
+  expect(()=>authorRig(spec)).toThrow("author appearance");
+  const a=admitRig(corrupt(g=>{delete g.materials[0].pbrMetallicRoughness[key];}));
+  expect(a.appearance[key]).toEqual(defaults[key]);
+  expect(admitRig(repackRig(a)).appearance[key]).toEqual(defaults[key]);
+  const zero=key==="baseColorFactor"?[0,0,0,1]:0;
+  const b=admitRig(corrupt(g=>{g.materials[0].pbrMetallicRoughness[key]=zero;}));
+  expect(b.appearance[key]).toEqual(zero);
+  expect(compareRig(a,b).checks.material.status).toBe("FAIL");
+ }
+});
+test("other optional skeletal fields cannot silently default explicit null",()=>{
+ for(const [mutate,reason] of [
+  [g=>{g.nodes[2].children=null;},"children"],
+  [g=>{g.meshes[0].primitives[0].mode=null;},"primitive subset"],
+  [g=>{g.bufferViews[0].byteOffset=null;},"packed buffer view"],
+  [g=>{g.accessors[0].byteOffset=null;},"accessor range/alignment"],
+  [g=>{g.animations[0].samplers[0].interpolation=null;},"LINEAR channels only"]
+ ])expect(()=>admitRig(corrupt(mutate))).toThrow(reason);
+});
+test("small spherical rotations preserve key subdivision at the admitted coordinate ceiling",()=>{
+ const s=hingeSpec();s.normals=null;s.positions=s.positions.map(([x,y])=>[Math.sign(x)*1000,y*500,0]);
+ const q=t=>[0,0,Math.sin(.0316*t),Math.cos(.0316*t)];
+ s.clips[0].tracks=[{joint:0,path:"rotation",times:[0,1],values:[q(0),q(1)]}];
+ const b=JSON.parse(JSON.stringify(s));b.clips[0].tracks[0].times=[0,.25,1];b.clips[0].tracks[0].values=[q(0),q(.25),q(1)];
+ const a=admitRig(authorRig(s)),candidate=admitRig(authorRig(b)),result=compareRig(a,candidate);
+ expect(result.numericalDisposition).toBe("PASS");
+ expect(result.checks.deformation.value<.000002).toBe(true);
+ // Independent analytic oracle: use admitted endpoint angle and a 2D
+ // rotation matrix, not another implementation of quaternion SLERP.
+ const end=a.clips[0].tracks[0].values[1],theta=2*Math.atan2(end[2],end[3]);
+ for(const t of [0,.125,.25,.375,.75,1]){
+  const p=samplePose(a,"hinge-loop",t),c=Math.cos(theta*t),sn=Math.sin(theta*t);
+  expect(p.positions[0]).toBeCloseTo(-1000*c,9);
+  expect(p.positions[1]).toBeCloseTo(-1000*sn,9);
+  expect(p.positions[12]).toBeCloseTo(-1000*c-1000*sn,9);
+  expect(p.positions[13]).toBeCloseTo(-1000*sn+1000*c,9);
+ }
+});
+test("SLERP keeps tiny rotations when dot rounds to one and respects shortest arc",()=>{
+ const s=hingeSpec(),q=[0,0,1e-10,1];
+ s.clips[0].tracks=[{joint:0,path:"rotation",times:[0,1],values:[[0,0,0,1],q]}];
+ const a=admitRig(authorRig(s)),p=samplePose(a,"hinge-loop",.25);
+ expect(p.jointWorld[0].q[2]>0).toBe(true);
+ expect(p.jointWorld[0].q[2]).toBeCloseTo(a.clips[0].tracks[0].values[1][2]*.25,18);
+ s.clips[0].tracks[0].values[1]=q.map(v=>-v);
+ const b=admitRig(authorRig(s));
+ expect(compareRig(a,b,{...DEFAULT_RIG_PROFILE,jointDeg:0,normalDeg:0,positionM:0}).numericalDisposition).toBe("PASS");
+});
