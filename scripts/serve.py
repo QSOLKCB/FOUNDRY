@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Loopback-only static laboratory server. Never serve a worktree recursively."""
 import argparse
+import os
+import stat
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
@@ -29,8 +31,14 @@ ALLOWED = frozenset({
 })
 
 
-def public_path(url, root=ROOT):
-    path = unquote(urlsplit(url).path)
+def public_relative(url):
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    if parts.scheme or parts.netloc:
+        return None
+    path = unquote(parts.path)
     if not path.startswith("/") or "\\" in path or "\x00" in path:
         return None
     if path in ("/", "/index.html"):
@@ -39,6 +47,13 @@ def public_path(url, root=ROOT):
         path = "/foundry/index.html"
     relative = path[1:]
     if relative not in ALLOWED or any(part in (".", "..") for part in relative.split("/")):
+        return None
+    return relative
+
+
+def public_path(url, root=ROOT):
+    relative = public_relative(url)
+    if relative is None:
         return None
     target = root / PurePosixPath(relative)
     # Reject every symlink, even one resolving inside the checkout.
@@ -50,17 +65,49 @@ def public_path(url, root=ROOT):
     return target
 
 
+def open_public(relative, root=ROOT):
+    """Open an allowlisted regular file without following any path symlink."""
+    if relative not in ALLOWED:
+        raise ValueError('not allowlisted')
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        parts = PurePosixPath(relative).parts
+        for name in parts[:-1]:
+            child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd); fd = child
+        child = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        try:
+            if not stat.S_ISREG(os.fstat(child).st_mode):
+                raise ValueError('not a regular public file')
+            return os.fdopen(child, 'rb')
+        except BaseException:
+            os.close(child); raise
+    finally:
+        os.close(fd)
+
+
 class FoundryHandler(SimpleHTTPRequestHandler):
     def send_head(self):
-        if urlsplit(self.path).path == "/foundry":
+        if self.path == "/foundry":
             self.send_response(308)
             self.send_header("Location", "/foundry/")
             self.end_headers()
             return None
-        if public_path(self.path) is None:
+        relative = public_relative(self.path)
+        try:
+            f = open_public(relative)
+        except (OSError, ValueError):
             self.send_error(404)
             return None
-        return super().send_head()
+        try:
+            info = os.fstat(f.fileno())
+            self.send_response(200)
+            self.send_header('Content-type', self.guess_type(relative))
+            self.send_header('Content-Length', str(info.st_size))
+            self.end_headers()
+            return f
+        except BaseException:
+            f.close(); raise
 
     def translate_path(self, path):
         target = public_path(path)

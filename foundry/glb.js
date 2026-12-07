@@ -11,6 +11,8 @@ const extensions=new Set(["KHR_materials_specular","KHR_materials_emissive_stren
 const fail=m=>{throw Error("GLB: "+m);};
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const array=(v,max,name)=>{if(!Array.isArray(v)||v.length>max)fail(name+" budget");return v;};
+const optional=(v,keys)=>{if(keys.some(k=>v[k]===null))fail("explicit null field");};
+const named=v=>{if(v.name!==undefined&&typeof v.name!=="string")fail("object name");};
 const index=(a,i,name)=>{if(!int(i,0,a.length-1))fail("invalid "+name);return a[i];};
 function scan(v,depth=0){
  if(depth>48)fail("JSON depth");
@@ -56,6 +58,8 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  if(blen%4||start+blen!==len||d.getUint32(bin+4,true)!==0x004e4942)fail("BIN chunk");
  let g;try{g=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(20,bin)));}catch{fail("invalid JSON");}
  scan(g);
+ if(!g||typeof g!=="object"||Array.isArray(g))fail("JSON object");
+ optional(g,["scene","extensionsRequired","extensionsUsed","images","textures","samplers","materials","animations","skins","cameras"]);
  if(g?.asset?.version!=="2.0"||g.animations?.length||g.skins?.length||g.cameras?.length)fail("static meshes only");
  for(const ext of array(g.extensionsRequired??[],8,"required extensions"))if(!extensions.has(ext))fail("unsupported required extension "+ext);
  for(const ext of array(g.extensionsUsed??[],8,"used extensions"))if(!extensions.has(ext)&&ext!=="PTC_onshape_metadata")fail("unsupported extension "+ext);
@@ -66,6 +70,7 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  // upper bound on those copies (not a total CPU/GPU memory estimate).
  let bufferViewBytes=0;
  for(const v of views){
+  optional(v,["byteOffset","byteStride","target"]);
   const o=v.byteOffset??0;
   if(v.buffer!==0||!int(o,0,blen)||!int(v.byteLength,1,blen-o)||o+v.byteLength>buffers[0].byteLength||v.byteStride!==undefined&&(!int(v.byteStride,4,252)||v.byteStride%4!==0))fail("buffer view bounds");
   bufferViewBytes+=v.byteLength;
@@ -73,6 +78,8 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  }
  const accessors=array(g.accessors,256,"accessors"),components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4},sizes={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4};
  for(const a of accessors){
+  optional(a,["byteOffset","normalized","sparse","min","max"]);
+  if(a.normalized!==undefined&&(typeof a.normalized!=="boolean"||a.normalized&&![5120,5121,5122,5123].includes(a.componentType)))fail("accessor normalization");
   const v=index(views,a.bufferView,"accessor view"),width=components[a.type]*sizes[a.componentType],o=a.byteOffset??0,stride=v.byteStride??width;
   if(a.sparse||!width||!int(a.count,1,PREVIEW.triangles*3)||!int(o,0,v.byteLength)||stride<width||o+(a.count-1)*stride+width>v.byteLength)fail("accessor bounds");
   const component=sizes[a.componentType];
@@ -82,8 +89,10 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  const meshes=array(g.meshes,128,"meshes"),nodes=array(g.nodes,PREVIEW.nodes,"nodes"),materials=array(g.materials??[],128,"materials");
  let sourcePrimitives=0,sourceVertices=0,sourceTriangles=0;
  const stats=meshes.map(m=>{
+  named(m);optional(m,["weights"]);
   if(m.weights)fail("morph weights");let triangles=0,vertices=0,primitives=0;
   for(const p of array(m.primitives,PREVIEW.primitives,"primitives")){
+   optional(p,["mode","targets"]);
    if((p.mode??4)!==4||p.targets)fail("triangle meshes only");
    if(++sourcePrimitives>PREVIEW.primitives)fail("source primitive budget");
    const pos=index(accessors,p.attributes?.POSITION,"POSITION");
@@ -96,7 +105,7 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
    sourceVertices+=pos.count;sourceTriangles+=count/3;
    if(sourceVertices>PREVIEW.vertices||sourceTriangles>PREVIEW.triangles)fail("source mesh budget");
    if(ix){
-    if(ix.type!=="SCALAR"||![5121,5123,5125].includes(ix.componentType))fail("index type");
+    if(ix.normalized===true||ix.type!=="SCALAR"||![5121,5123,5125].includes(ix.componentType))fail("index type");
     const v=views[ix.bufferView];
     // Element buffers are packed: WebGL drawElements has no index stride.
     if(v.byteStride!==undefined)fail("strided index accessor");
@@ -130,18 +139,22 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
   return {triangles,vertices,primitives};
  });
  const scenes=array(g.scenes,1,"scenes");if(scenes.length!==1||(g.scene??0)!==0)fail("one scene required");
+ named(scenes[0]);
  const visited=new Set();let triangles=0,vertices=0,primitives=0;
  function visit(i,depth){
   if(depth>32||visited.has(i))fail("node cycle/shared node");
-  const n=index(nodes,i,"node");visited.add(i);
+  const n=index(nodes,i,"node");visited.add(i);named(n);optional(n,["children","weights"]);
   if(n.skin!==undefined||n.camera!==undefined||n.weights)fail("static nodes only");
   for(const [k,size] of [["matrix",16],["translation",3],["rotation",4],["scale",3]])if(n[k]!==undefined&&(!Array.isArray(n[k])||n[k].length!==size||n[k].some(x=>typeof x!=="number"||Math.abs(x)>1e6)))fail("node transform");
+  if(n.matrix!==undefined&&(n.translation!==undefined||n.rotation!==undefined||n.scale!==undefined||n.matrix[3]!==0||n.matrix[7]!==0||n.matrix[11]!==0||n.matrix[15]!==1))fail("non-affine or mixed node transform");
+  if(n.rotation!==undefined&&Math.abs(Math.hypot(...n.rotation)-1)>8*Number.EPSILON)fail("non-unit node rotation");
   if(n.mesh!==undefined){const m=index(stats,n.mesh,"mesh");triangles+=m.triangles;vertices+=m.vertices;primitives+=m.primitives;}
   for(const child of array(n.children??[],PREVIEW.nodes,"children"))visit(child,depth+1);
  }
  for(const i of array(scenes[0].nodes,PREVIEW.nodes,"roots"))visit(i,0);
  if(visited.size!==nodes.length||!triangles||triangles>PREVIEW.triangles||vertices>PREVIEW.vertices||primitives>PREVIEW.primitives)fail("scene budget or unused nodes");
  const images=array(g.images??[],PREVIEW.images,"images").map(im=>{
+  named(im);
   const v=index(views,im.bufferView,"image view"),o=start+(v.byteOffset??0);
   const [width,height]=imageSize(bytes.subarray(o,o+v.byteLength),im.mimeType);
   if(!int(width,1,PREVIEW.dimension)||!int(height,1,PREVIEW.dimension))fail("image dimension");
@@ -151,6 +164,7 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
  if(pixels>SOURCE_PIXELS)fail("source pixel budget");
  const textures=array(g.textures??[],32,"textures"),samplers=array(g.samplers??[],32,"samplers");
  const sizesPerTexture=textures.map(t=>{
+  named(t);
   if(t.sampler!==undefined)index(samplers,t.sampler,"texture sampler");
   const im=index(images,t.extensions?.EXT_texture_webp?.source??t.source,"texture source");
   return im.width*im.height;
@@ -164,7 +178,9 @@ export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimen
   uses[info.index]++;
  };
  for(const m of materials){
+  named(m);optional(m,["pbrMetallicRoughness","doubleSided","alphaMode","alphaCutoff","emissiveFactor"]);
   const p=m.pbrMetallicRoughness??{},s=m.extensions?.KHR_materials_specular??{};
+  optional(p,["baseColorFactor","metallicFactor","roughnessFactor"]);
   for(const info of [p.baseColorTexture,p.metallicRoughnessTexture,p.metallicRoughnessTexture,m.normalTexture,m.occlusionTexture,m.emissiveTexture,s.specularTexture,s.specularColorTexture])countUse(info);
  }
  const texturePixels=sizesPerTexture.reduce((n,p,i)=>n+p*Math.max(1,uses[i]),0);

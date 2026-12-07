@@ -18,11 +18,15 @@ MAX_ABS = 1e7
 
 
 def read_bounded(path, limit=MAX_FILE):
-    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0))
+    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_NOFOLLOW', 0))
     with os.fdopen(fd, 'rb') as f:
-        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-            raise ValueError('regular file required')
-        data = f.read(limit+1)
+        before = os.fstat(f.fileno())
+        if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= limit:
+            raise ValueError('bounded regular file required')
+        data = f.read(before.st_size+1)
+        after = os.fstat(f.fileno())
+        if len(data)!=before.st_size or (before.st_size,before.st_mtime_ns,before.st_ctime_ns)!=(after.st_size,after.st_mtime_ns,after.st_ctime_ns):
+            raise ValueError('input changed during read')
     if not data or len(data)>limit:
         raise ValueError('file byte budget')
     return data
@@ -53,9 +57,9 @@ def node_matrix(node):
             raise ValueError('non-affine matrix')
     else:
         q = np.asarray(node.get('rotation',[0,0,0,1]), dtype=np.float64)
-        if abs(np.linalg.norm(q)-1)>1e-5:
+        if abs(np.linalg.norm(q)-1)>8*np.finfo(np.float64).eps:
             raise ValueError('non-unit quaternion')
-        x,y,z,w=q/np.linalg.norm(q)
+        x,y,z,w=q  # use the admitted stored coefficients, as the pinned loader does
         m=np.eye(4)
         m[:3,:3]=np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
                            [2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
