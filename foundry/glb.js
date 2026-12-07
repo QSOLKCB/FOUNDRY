@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0
+// Static, embedded glTF 2.0 subset. Preview admission is not release admission.
+export const PREVIEW=Object.freeze({bytes:48*1024*1024,json:2*1024*1024,triangles:1000000,vertices:1000000,nodes:128,primitives:128,images:8,dimension:4096,pixels:16*1024*1024,texturePixels:16*1024*1024});
+// Offline inspection can describe larger sources without decoding them.
+const SOURCE_PIXELS=64*1024*1024;
+export const BUDGETS=Object.freeze(Object.fromEntries(Object.entries({
+ prop:[2000,512,2],machinery:[8000,1024,4],enemy:[15000,1024,4],elite:[30000,2048,4],landmark:[30000,2048,4]
+}).map(([k,[triangles,dimension,images]])=>[k,Object.freeze({triangles,dimension,images,bytes:8*1024*1024})])));
+const extensions=new Set(["KHR_materials_specular","KHR_materials_emissive_strength","EXT_texture_webp"]);
+const fail=m=>{throw Error("GLB: "+m);};
+const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const array=(v,max,name)=>{if(!Array.isArray(v)||v.length>max)fail(name+" budget");return v;};
+const index=(a,i,name)=>{if(!int(i,0,a.length-1))fail("invalid "+name);return a[i];};
+function scan(v,depth=0){
+ if(depth>48)fail("JSON depth");
+ if(typeof v==="number"&&!Number.isFinite(v))fail("nonfinite JSON");
+ if(v&&typeof v==="object")for(const [k,x] of Object.entries(v)){
+  if(["uri","url","__proto__","constructor","prototype"].includes(k))fail("external reference or unsafe key");
+  if(k==="extensions"){
+   if(!x||Array.isArray(x)||typeof x!=="object")fail("extension object");
+   for(const name of Object.keys(x))if(!extensions.has(name)&&name!=="PTC_onshape_metadata")fail("unsupported extension "+name);
+  }
+  scan(x,depth+1);
+ }
+}
+export function imageSize(bytes,mime){
+ const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),s=(o,n)=>String.fromCharCode(...bytes.subarray(o,o+n));
+ if(mime==="image/png"&&bytes.length>=33&&d.getUint32(0)===0x89504e47&&d.getUint32(4)===0x0d0a1a0a&&s(12,4)==="IHDR")return [d.getUint32(16),d.getUint32(20)];
+ if(mime==="image/jpeg"&&bytes[0]===255&&bytes[1]===216){
+  let p=2;
+  while(p+4<=bytes.length){
+   if(bytes[p++]!==255)break;while(bytes[p]===255)p++;
+   const marker=bytes[p++];if(marker===217||marker===218)break;
+   if(p+2>bytes.length)break;const n=d.getUint16(p);
+   if(n<2||p+n>bytes.length)break;
+   if([192,193,194].includes(marker)&&n>=8)return [d.getUint16(p+5),d.getUint16(p+3)];
+   p+=n;
+  }
+ }
+ if(mime==="image/webp"&&bytes.length>=30&&s(0,4)==="RIFF"&&s(8,4)==="WEBP"){
+  const u24=o=>bytes[o]+bytes[o+1]*256+bytes[o+2]*65536;
+  if(s(12,4)==="VP8X"){if(bytes[20]&2)fail("animated WebP");return [1+u24(24),1+u24(27)];}
+  if(s(12,4)==="VP8L"&&bytes[20]===47){const bits=d.getUint32(21,true);return [1+(bits&16383),1+((bits>>>14)&16383)];}
+  if(s(12,4)==="VP8 "&&bytes[23]===157&&bytes[24]===1&&bytes[25]===42)return [d.getUint16(26,true)&16383,d.getUint16(28,true)&16383];
+ }
+ fail("unsupported or malformed image header");
+}
+export function inspectGLB(buffer,{sourceOnly=false,maxTextureSize=PREVIEW.dimension}={}){
+ if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<28||buffer.byteLength>PREVIEW.bytes)fail("file size");
+ const d=new DataView(buffer),bytes=new Uint8Array(buffer),len=buffer.byteLength;
+ if(d.getUint32(0,true)!==0x46546c67||d.getUint32(4,true)!==2||d.getUint32(8,true)!==len)fail("header");
+ const jlen=d.getUint32(12,true),bin=20+jlen;
+ if(!int(jlen,4,PREVIEW.json)||jlen%4||bin+8>len||d.getUint32(16,true)!==0x4e4f534a)fail("JSON chunk");
+ const blen=d.getUint32(bin,true),start=bin+8;
+ if(blen%4||start+blen!==len||d.getUint32(bin+4,true)!==0x004e4942)fail("BIN chunk");
+ let g;try{g=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(20,bin)));}catch{fail("invalid JSON");}
+ scan(g);
+ if(g?.asset?.version!=="2.0"||g.animations?.length||g.skins?.length||g.cameras?.length)fail("static meshes only");
+ for(const ext of array(g.extensionsRequired??[],8,"required extensions"))if(!extensions.has(ext))fail("unsupported required extension "+ext);
+ for(const ext of array(g.extensionsUsed??[],8,"used extensions"))if(!extensions.has(ext)&&ext!=="PTC_onshape_metadata")fail("unsupported extension "+ext);
+ const buffers=array(g.buffers,1,"buffers");if(buffers.length!==1||!int(buffers[0].byteLength,1,blen)||blen-buffers[0].byteLength>3)fail("buffer size");
+ const views=array(g.bufferViews,256,"views");
+ for(const v of views){const o=v.byteOffset??0;if(v.buffer!==0||!int(o,0,blen)||!int(v.byteLength,1,blen-o)||o+v.byteLength>buffers[0].byteLength||v.byteStride!==undefined&&(!int(v.byteStride,4,252)||v.byteStride%4!==0))fail("buffer view bounds");}
+ const accessors=array(g.accessors,256,"accessors"),components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4},sizes={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4};
+ for(const a of accessors){
+  const v=index(views,a.bufferView,"accessor view"),width=components[a.type]*sizes[a.componentType],o=a.byteOffset??0,stride=v.byteStride??width;
+  if(a.sparse||!width||!int(a.count,1,PREVIEW.triangles*3)||!int(o,0,v.byteLength)||stride<width||o+(a.count-1)*stride+width>v.byteLength)fail("accessor bounds");
+  const component=sizes[a.componentType];
+  if(o%component||((v.byteOffset??0)+o)%component||stride%component||(v.byteStride!==undefined&&o%stride+width>stride))fail("accessor alignment");
+  if(v.byteStride!==undefined&&stride!==width&&Math.floor(o/stride)*stride+a.count*stride>v.byteLength)fail("interleaved accessor bounds");
+ }
+ const meshes=array(g.meshes,128,"meshes"),nodes=array(g.nodes,PREVIEW.nodes,"nodes"),materials=array(g.materials??[],128,"materials");
+ let sourcePrimitives=0,sourceVertices=0,sourceTriangles=0;
+ const stats=meshes.map(m=>{
+  if(m.weights)fail("morph weights");let triangles=0,vertices=0,primitives=0;
+  for(const p of array(m.primitives,PREVIEW.primitives,"primitives")){
+   if((p.mode??4)!==4||p.targets)fail("triangle meshes only");
+   if(++sourcePrimitives>PREVIEW.primitives)fail("source primitive budget");
+   const pos=index(accessors,p.attributes?.POSITION,"POSITION");
+   if(pos.type!=="VEC3"||pos.componentType!==5126||pos.count>PREVIEW.vertices)fail("POSITION format");
+   for(const i of Object.values(p.attributes))if(index(accessors,i,"attribute").count!==pos.count)fail("attribute count");
+   if(p.material!==undefined)index(materials,p.material,"material");
+   const ix=p.indices===undefined?null:index(accessors,p.indices,"indices");
+   const count=ix?.count??pos.count;
+   if(count%3)fail("triangle count");
+   sourceVertices+=pos.count;sourceTriangles+=count/3;
+   if(sourceVertices>PREVIEW.vertices||sourceTriangles>PREVIEW.triangles)fail("source mesh budget");
+   if(ix){
+    if(ix.type!=="SCALAR"||![5121,5123,5125].includes(ix.componentType))fail("index type");
+    const v=views[ix.bufferView],offset=start+(v.byteOffset??0)+(ix.byteOffset??0),step=v.byteStride??sizes[ix.componentType];
+    for(let i=0;i<ix.count;i++){const o=offset+i*step,n=ix.componentType===5121?d.getUint8(o):ix.componentType===5123?d.getUint16(o,true):d.getUint32(o,true);if(n>=pos.count)fail("index out of range");}
+   }
+   const v=views[pos.bufferView],offset=start+(v.byteOffset??0)+(pos.byteOffset??0),step=v.byteStride??12;
+   for(let i=0;i<pos.count;i++)for(let k=0;k<3;k++){const n=d.getFloat32(offset+i*step+k*4,true);if(!Number.isFinite(n)||Math.abs(n)>1e6)fail("position range");}
+   triangles+=count/3;vertices+=pos.count;primitives++;
+  }
+  return {triangles,vertices,primitives};
+ });
+ const scenes=array(g.scenes,1,"scenes");if(scenes.length!==1||(g.scene??0)!==0)fail("one scene required");
+ const visited=new Set();let triangles=0,vertices=0,primitives=0;
+ function visit(i,depth){
+  if(depth>32||visited.has(i))fail("node cycle/shared node");
+  const n=index(nodes,i,"node");visited.add(i);
+  if(n.skin!==undefined||n.camera!==undefined||n.weights)fail("static nodes only");
+  for(const [k,size] of [["matrix",16],["translation",3],["rotation",4],["scale",3]])if(n[k]!==undefined&&(!Array.isArray(n[k])||n[k].length!==size||n[k].some(x=>typeof x!=="number"||Math.abs(x)>1e6)))fail("node transform");
+  if(n.mesh!==undefined){const m=index(stats,n.mesh,"mesh");triangles+=m.triangles;vertices+=m.vertices;primitives+=m.primitives;}
+  for(const child of array(n.children??[],PREVIEW.nodes,"children"))visit(child,depth+1);
+ }
+ for(const i of array(scenes[0].nodes,PREVIEW.nodes,"roots"))visit(i,0);
+ if(visited.size!==nodes.length||!triangles||triangles>PREVIEW.triangles||vertices>PREVIEW.vertices||primitives>PREVIEW.primitives)fail("scene budget or unused nodes");
+ const images=array(g.images??[],PREVIEW.images,"images").map(im=>{
+  const v=index(views,im.bufferView,"image view"),o=start+(v.byteOffset??0);
+  const [width,height]=imageSize(bytes.subarray(o,o+v.byteLength),im.mimeType);
+  if(!int(width,1,PREVIEW.dimension)||!int(height,1,PREVIEW.dimension))fail("image dimension");
+  return {width,height,mime:im.mimeType,bytes:v.byteLength,offset:o};
+ });
+ const pixels=images.reduce((n,i)=>n+i.width*i.height,0);
+ if(pixels>SOURCE_PIXELS)fail("source pixel budget");
+ const textures=array(g.textures??[],32,"textures"),samplers=array(g.samplers??[],32,"samplers");
+ const sizesPerTexture=textures.map(t=>{
+  if(t.sampler!==undefined)index(samplers,t.sampler,"texture sampler");
+  const im=index(images,t.extensions?.EXT_texture_webp?.source??t.source,"texture source");
+  return im.width*im.height;
+ });
+ // Count every texture definition, even shared images/samplers, plus separate
+ // material map assignments (color space and texCoord may create variants).
+ const uses=new Uint32Array(textures.length);
+ const countUse=info=>{
+  if(info===undefined)return;
+  if(!info||!int(info.index,0,textures.length-1)||!int(info.texCoord??0,0,3))fail("material texture reference");
+  uses[info.index]++;
+ };
+ for(const m of materials){
+  const p=m.pbrMetallicRoughness??{},s=m.extensions?.KHR_materials_specular??{};
+  for(const info of [p.baseColorTexture,p.metallicRoughnessTexture,p.metallicRoughnessTexture,m.normalTexture,m.occlusionTexture,m.emissiveTexture,s.specularTexture,s.specularColorTexture])countUse(info);
+ }
+ const texturePixels=sizesPerTexture.reduce((n,p,i)=>n+p*Math.max(1,uses[i]),0);
+ const report={bytes:len,triangles,vertices,primitives,nodes:nodes.length,images,pixels,texturePixels,rgbaBytes:pixels*4,estimatedTextureBytes:Math.ceil(texturePixels*4*4/3),extensions:g.extensionsUsed??[],generator:typeof g.asset.generator==="string"?g.asset.generator.slice(0,128):null};
+ const problems=previewIssues(report,maxTextureSize);
+ if(!sourceOnly&&problems.length)fail(problems.join(", "));
+ return report;
+}
+export function previewIssues(report,maxTextureSize=PREVIEW.dimension){
+ if(!int(maxTextureSize,1,65536))throw RangeError("invalid device texture limit");
+ const issues=[];
+ if(report.pixels>PREVIEW.pixels)issues.push("decoded pixel budget");
+ if(report.texturePixels>PREVIEW.texturePixels)issues.push("instantiated texture pixel budget");
+ if(report.images.some(i=>Math.max(i.width,i.height)>maxTextureSize))issues.push("device texture dimension");
+ return issues;
+}
+export function budgetIssues(report,category){
+ if(!Object.hasOwn(BUDGETS,category))throw RangeError("unknown asset category");
+ const b=BUDGETS[category],issues=[];
+ if(report.bytes>b.bytes)issues.push("file bytes");
+ if(report.triangles>b.triangles)issues.push("triangles");
+ if(report.images.length>b.images)issues.push("image count");
+ if(report.images.some(i=>i.width>b.dimension||i.height>b.dimension))issues.push("texture dimensions");
+ return issues;
+}
+export function runtimeIssues(report,category,provenance){
+ const issues=[...budgetIssues(report,category),...previewIssues(report)];
+ // Evidence is a review record, not automatic legal clearance. No runtime loader
+ // consumes this result yet. Unknown/non-redistributable assets stay local.
+ if(!provenance||!["CC0-1.0","CC-BY-4.0","MIT","Apache-2.0","LicenseRef-Owner-Permission"].includes(provenance.licence)||!provenance.source||!provenance.author||!provenance.permissionEvidence||provenance.reviewed!==true)issues.push("redistribution review");
+ if(!provenance||!/^[a-f0-9]{64}$/.test(provenance.sha256??"")||provenance.sha256!==report.sha256)issues.push("asset SHA-256 identity");
+ return issues;
+}
