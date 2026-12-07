@@ -167,3 +167,24 @@ class CatalogueTests(unittest.TestCase):
         import sys
         with self.assertRaises(subprocess.TimeoutExpired):
             worker.run([sys.executable,'-c','import time;time.sleep(10)'],timeout=.1)
+
+    def test_optimisation_trial_inventory_and_worker_failure_are_independent(self):
+        a,b=map(lambda p:s.digest(p.read_bytes()),(self.a,self.b))
+        def sweep(op,src,candidate,output,plan,profile,timeout):
+            output.mkdir();(output/'pending').mkdir()
+            (output/'pending'/'t01-r01.glb').write_bytes(self.b.read_bytes())
+            row={'id':'t01-r01','asset':'pending/t01-r01.glb','eligible':True,'candidateSha256':b,
+                 'metrics':inspect(self.b.read_bytes(),'static',timeout)['metrics'],'budgetIssues':[],
+                 'equivalence':s.seal({'format':'foundry.equivalence.v1','source':{'sha256':a},'candidate':{'sha256':b},'numericalDisposition':'PASS'})}
+            return 0,s.seal({'format':'foundry.optimisation-sweep.v1','sourceSha256':a,'selected':'t01-r01','trials':[row]})
+        validate=c.validate_project
+        with patch.object(c,'validate_project',side_effect=lambda p,numerical=False:validate(p,False)),patch.object(worker,'numerical',side_effect=[subprocess.TimeoutExpired('test',1),]):
+            self.create('sweep',task(self.a,operation='optimise'),task(self.b))
+            r=c.run_job(self.store,'sweep')
+            self.assertEqual(r['counts']['FAILED'],1);self.assertEqual(r['counts']['COMPLETE'],1)
+        with patch.object(c,'validate_project',side_effect=lambda p,numerical=False:validate(p,False)),patch.object(worker,'numerical',side_effect=sweep):
+            self.create('generated',task(self.a,operation='optimise'))
+            self.assertEqual(c.run_job(self.store,'generated')['counts']['COMPLETE'],1)
+        e=c.search(self.store,role='derived')['entries'][0]
+        self.assertEqual(e['sha256'],b);self.assertEqual(self.store.get(b),self.b.read_bytes())
+        self.assertEqual(c.audit(self.store)['issues'],[])

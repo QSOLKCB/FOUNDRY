@@ -8,8 +8,8 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from af008.store import Store, read_json, outside, publish, canonical, MAX_ITEMS
-from af008.catalogue import default_project, create_job, run_job, search, audit, export_local, CATEGORIES, LICENCE, ROLES
+from af008.store import Store, read_json, outside, publish, canonical, MAX_ITEMS, require
+from af008.catalogue import default_project, create_job, run_job, search, audit, export_local, validate_task, CATEGORIES, LICENCE, ROLES
 
 
 def main():
@@ -17,6 +17,7 @@ def main():
     sub=p.add_subparsers(dest='command',required=True)
     s=sub.add_parser('init');s.add_argument('catalogue',type=Path)
     s=sub.add_parser('profile');s.add_argument('output',type=Path)
+    s=sub.add_parser('batch-template');s.add_argument('output',type=Path);s.add_argument('files',nargs='+',type=Path);s.add_argument('--kind',choices=['static','rigged'],default='static');s.add_argument('--category',choices=CATEGORIES,default='other');s.add_argument('--origin',default='owner-supplied local asset')
     s=sub.add_parser('create');s.add_argument('catalogue',type=Path);s.add_argument('job');s.add_argument('batch',type=Path);s.add_argument('--profile',type=Path)
     s=sub.add_parser('run');s.add_argument('catalogue',type=Path);s.add_argument('job');s.add_argument('--max-items',type=int,default=MAX_ITEMS)
     s=sub.add_parser('search');s.add_argument('catalogue',type=Path);s.add_argument('--query',default='');s.add_argument('--category',choices=CATEGORIES);s.add_argument('--licence',choices=LICENCE);s.add_argument('--review');s.add_argument('--role',choices=ROLES);s.add_argument('--budget',choices=['PASS','FAIL']);s.add_argument('--limit',type=int,default=100)
@@ -28,6 +29,10 @@ def main():
             Store.create(a.catalogue);result={'format':'foundry.catalogue.v1'}
         elif a.command=='profile':
             result=default_project();publish(outside(a.output),canonical(result)+b'\n')
+        elif a.command=='batch-template':
+            require(1<=len(a.files)<=MAX_ITEMS,'batch count')
+            items=[validate_task(dict(operation='inspect',kind=a.kind,source=str(path.absolute()),category=a.category,origin=a.origin,author=None,licence=None,licenceStatus='UNKNOWN')) for path in a.files]
+            result={'format':'foundry.catalogue-batch.v1','items':items};publish(outside(a.output),canonical(result)+b'\n')
         else:
             store=Store(a.catalogue)
             with store.lock():

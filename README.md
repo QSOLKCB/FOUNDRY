@@ -14,7 +14,7 @@ Polygon counts and file sizes are useful budgets, not measures of visual quality
 
 ## Development status
 
-**AF-007 — ASSET SDK, v0.7.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 adds a bounded skeletal subset, explicit rig authoring, sampled pose comparison and local animation playback. AF-006 adds bounded static LOD generation, original/adjacent preservation gates and measured distance transitions. AF-007 adds portable local packages, independent native runtime admission, ownership sessions and an optional Three.js adapter. AF-008 onwards are roadmap targets. See [status and evidence](docs/AF-007-STATUS.md).
+**AF-008 — ASSET WORKSHOP, v0.8.0 implementation candidate (unqualified).** The corrected BlackSector implementation has been extracted and adapted to standalone FOUNDRY. Local preview, independent profiles, embedded GLB admission and Blender-backed pending conversion are implemented. Native acceptance and maintainer release review remain separate. AF-002 adds local numerical comparison; AF-003 adds bounded Blender candidate sweeps and explicit reviewed promotion. AF-004 adds a synchronized comparison laboratory with measured deviation samples, silhouette differences and local evidence exports. AF-005 adds a bounded skeletal subset, explicit rig authoring, sampled pose comparison and local animation playback. AF-006 adds bounded static LOD generation, original/adjacent preservation gates and measured distance transitions. AF-007 adds portable local packages, independent native runtime admission, ownership sessions and an optional Three.js adapter. AF-008 adds a private content-addressed catalogue, bounded resumable jobs and selected local exports. AF-009 onwards are roadmap targets. See [status and evidence](docs/AF-008-STATUS.md).
 
 | Capability | Planned milestone |
 | --- | --- |
@@ -128,6 +128,10 @@ Generate or assess static local LOD families with `scripts/lod.py`, then load th
 ## Asset SDK (AF-007)
 
 Build a private package with `scripts/sdk_package.js`, then load its manifest and explicitly selected local resources using `sdk/runtime.js`. The optional `sdk/three.js` adapter supports the documented static and rigged subsets. Export the runtime-only closure with `scripts/sdk_bundle.py`; see [SDK contract](docs/SDK.md) and [consumer example](examples/sdk/index.html). No Blender, Bun, Python, laboratory or additional game engine is needed at runtime. No package grants approval or collision authority.
+
+## Asset Workshop (AF-008)
+
+Use `uv run --no-project python scripts/catalogue.py --help` to create a private catalogue outside the checkout, inspect assets, run bounded comparison/optimisation jobs, search provenance and export selected local entries. See [Workshop contract](docs/WORKSHOP.md). No catalogue contents are exposed by the public server, and no public export is enabled.
 
 ## Development documents
 

@@ -65,3 +65,7 @@ Static families use fresh AF-002 comparisons of every level against the immutabl
 ## AF-007 Asset SDK
 
 Versioned portable package manifests bind exact resource digests, native descriptors and receipt references. Core admission and single-resident ownership sessions have no renderer, editor or network dependency. The optional pinned Three adapter decodes verified static assets and reuses stored-affine AF-005 CPU skinning. Consumer collision and simulation are independent; package integrity is not qualification or publication approval. See [SDK contract](SDK.md).
+
+## AF-008 Asset Workshop
+
+A private append-only content-addressed object store and sealed job/item records provide deterministic catalogue views without a mutable database. One lock and one bounded worker at a time; immutable captured inputs, resumable pending items, explicit historical promotion references and local selected exports. No catalogue server routes or public export. See [contract](WORKSHOP.md).

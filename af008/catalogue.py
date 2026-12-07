@@ -281,9 +281,14 @@ def verify_entry(store,e,task,project):
 
 
 def verify_result(store,path,job,task):
-    rec=read_json(item_path(path,task['index']));b=unseal(rec)
+    return validate_result(store,read_json(item_path(path,task['index'])),job,task)
+
+
+def validate_result(store,rec,job,task):
+    b=unseal(rec)
     require(fields(b,('format','job','jobSha256','index','status','entries','evidenceSha256','error')) and b['format']=='foundry.catalogue-item.v1' and b['job']==job['job'] and b['jobSha256']==job['receiptSha256'] and b['index']==task['index'],'item identity')
     require(b['status'] in ('COMPLETE','REJECTED','FAILED') and type(b['entries']) is list and len(b['entries'])<=5,'item status')
+    require(task['captureError'] is None or b['status']=='FAILED','failed capture cannot own entries')
     if b['status']=='FAILED':
         require(not b['entries'] and b['evidenceSha256'] is None and string(b['error']),'failed item cannot own entries')
     else:
@@ -299,7 +304,11 @@ def verify_result(store,path,job,task):
         for e in b['entries']:
             verify_entry(store,e,task,job['project'])
             require(e['evidenceSha256'] is None or e['evidenceSha256']==b['evidenceSha256'],'item evidence linkage')
-        if b['evidenceSha256'] is not None:unseal(decode(store.get(b['evidenceSha256'],MAX_RECORD)))
+        if b['evidenceSha256'] is not None:
+            evidence=unseal(decode(store.get(b['evidenceSha256'],MAX_RECORD)))
+            require(evidence.get('sourceSha256')==task['inputs']['source']['sha256'],'item evidence source')
+            if op=='optimise':
+                require(evidence.get('format')=='foundry.optimisation-sweep.v1' and len([r for r in evidence['trials'] if 'asset' in r])==len(roles),'complete sweep inventory')
     return rec
 
 
@@ -321,8 +330,14 @@ def run_job(store,name,max_items=MAX_ITEMS):
         except (OSError,ValueError,RuntimeError,KeyError,TypeError,subprocess.SubprocessError) as exc:
             status,entries,ev,error='FAILED',[],None,type(exc).__name__
         require(job['implementation']==implementation(),'implementation changed during job')
-        publish_record(p,{'format':'foundry.catalogue-item.v1','job':name,'jobSha256':job['receiptSha256'],
-            'index':task['index'],'status':status,'entries':entries,'evidenceSha256':ev,'error':error})
+        body={'format':'foundry.catalogue-item.v1','job':name,'jobSha256':job['receiptSha256'],
+              'index':task['index'],'status':status,'entries':entries,'evidenceSha256':ev,'error':error}
+        try:
+            validate_result(store,seal(body),job,task)
+        except (OSError,ValueError,KeyError,TypeError,RuntimeError):
+            body.update(status='FAILED',entries=[],evidenceSha256=None,error='ResultIntegrityError')
+            status='FAILED'
+        publish_record(p,body)
         counts[status]+=1;completed+=1
     return {'job':name,'jobSha256':job['receiptSha256'],'counts':counts,'remaining':remaining,'processedThisRun':completed}
 
@@ -371,6 +386,10 @@ def audit(store):
     for path in store.job_dirs():
         try:
             path,job=load_job(store,path.name)
+            expected={'job.json'}|{item_path(path,t['index']).name for t in job['items']}
+            for i,p in enumerate(path.iterdir()):
+                require(i<MAX_ITEMS+16,'job file count budget')
+                if p.name not in expected:issues.append({'job':path.name,'file':p.name,'error':'unexpected or staging file'})
             for task in job['items']:
                 for ref in task['inputs'].values():
                     referenced.add(ref['sha256'])
