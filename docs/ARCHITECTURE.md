@@ -45,3 +45,7 @@ Keep private files outside the repository. The local loopback server uses an exp
 ## AF-002 numerical backend
 
 The local CLI passes immutable bytes to the existing AF-001 inspector on stdin, verifies SHA-256 and decodes only admitted static data with NumPy. Numba/llvmlite accelerate deterministic BVH nearest-triangle and orthographic raster kernels; Pillow handles bounded base-colour decoding. The renderer is not imported by numerical code. Versioned profile and sealed receipt record common frame, work, per-check outcomes and actual implementation identities. See [equivalence contract](EQUIVALENCE.md). Unsupported mandatory data does not pass. No promotion or consumer ownership change.
+
+## AF-003 controlled search
+
+The Python orchestration layer invokes the existing Blender worker on isolated snapshots, re-admits actual outputs, applies extended budgets and calls AF-002 without a new numerical algorithm. It ranks eligible outputs by actual triangle count, bytes and trial ID. Local receipts record repeated trial hashes; reviewed promotion validates the exact source/candidate/profile and recomputes the entire comparison. No renderer or Pages deployment change, and no automatic public export. See [optimisation](OPTIMISATION.md).

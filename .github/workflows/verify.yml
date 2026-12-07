@@ -74,6 +74,10 @@ jobs:
       - run: |
           uv run --no-project python scripts/smoke_cli.py --evidence "${{ runner.temp }}/foundry-cli"
           cat "${{ runner.temp }}/foundry-cli/cli-smoke.json"
+      - name: Native bounded optimisation sweep
+        run: |
+          uv run --no-project --python 3.13 --with-requirements requirements-af002.txt python scripts/smoke_optimisation.py --receipt "${{ runner.temp }}/af003-native.json"
+          cat "${{ runner.temp }}/af003-native.json"
   equivalence:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -96,3 +100,5 @@ jobs:
           bun --version
           uv --version
           uv run --no-project --python 3.13 --with-requirements requirements-af002.txt python -m unittest discover -s tests/af002 -p 'test_*.py' -v
+      - name: AF-003 optimisation and promotion regressions
+        run: uv run --no-project --python 3.13 --with-requirements requirements-af002.txt python -m unittest discover -s tests/af003 -v
