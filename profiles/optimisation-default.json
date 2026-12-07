@@ -1,0 +1,32 @@
+{
+  "format": "foundry.optimisation-plan.v1",
+  "budget": {
+    "triangles": 30000,
+    "vertices": 150000,
+    "dimension": 2048,
+    "images": 4,
+    "bytes": 8388608,
+    "decodedBytes": 67108864,
+    "textureBytes": 89478486,
+    "materials": 128,
+    "primitives": 128,
+    "textures": 32,
+    "bufferViewBytes": 50331648
+  },
+  "targets": [
+    {
+      "triangles": 30000,
+      "dimension": 2048
+    },
+    {
+      "triangles": 20000,
+      "dimension": 2048
+    },
+    {
+      "triangles": 15000,
+      "dimension": 1024
+    }
+  ],
+  "repeat": 2,
+  "timeoutSeconds": 600
+}
