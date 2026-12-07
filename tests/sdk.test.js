@@ -84,10 +84,9 @@ test("optional receipt files must match format and subject, never confer approva
  await expect(buildPackage({assetId:"wrong-receipt",assets:[{bytes:a}],provenance,receipts:[{role:"promotion",bytes}]})).rejects.toThrow("receipt reference");
 });
 test("unsupported static transforms, malformed attributes and material defaults reject",async()=>{
- for(const mutate of [
-  g=>g.nodes[0].scale=[1,1,1],g=>g.materials[0].pbrMetallicRoughness.metallicFactor=null,
-  g=>g.meshes[0].name=7
- ])await expect(describeAsset(demoGLB(mutate))).rejects.toThrow("SDK:");
+ await expect(describeAsset(demoGLB(g=>g.nodes[0].scale=[1,1,1]))).rejects.toThrow("SDK:");
+ await expect(describeAsset(demoGLB(g=>g.materials[0].pbrMetallicRoughness.metallicFactor=null))).rejects.toThrow("explicit null field");
+ await expect(describeAsset(demoGLB(g=>g.meshes[0].name=7))).rejects.toThrow("object name");
  await expect(describeAsset(demoGLB(g=>g.nodes[0].translation=null))).rejects.toThrow("node transform");
  const d=await describeAsset(demoGLB(g=>g.nodes[0].translation=[1,2,3]));
  expect(d.pivot).toEqual([1,2,3]);expect(d.bounds.min[1]).toBe(2);
