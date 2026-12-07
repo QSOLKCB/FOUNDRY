@@ -2,13 +2,14 @@
 """Static LOD families. Every reduced level must pass fresh pair comparisons."""
 import hashlib
 import math
+import json
 from pathlib import Path
 import subprocess
 import tempfile
 import time
 
 from af003 import engine as e
-from af002.assets import admit, read_bounded, digest
+from af002.assets import admit, read_bounded, digest, decode_admitted
 from af002.compare import canonical, validate
 
 ROOT = e.ROOT
@@ -46,6 +47,8 @@ def validate_plan(plan):
         if type(level) is not dict or set(level) != {'budget', 'enterM', 'exitM'}:
             raise ValueError('LOD level fields')
         budget = level['budget']
+        if type(budget) is not dict:
+            raise ValueError('LOD budget fields')
         e.validate_plan({'format':'foundry.optimisation-plan.v1', 'budget':budget,
                          'targets':[{'triangles':budget.get('triangles'), 'dimension':budget.get('dimension')}],
                          'repeat':1, 'timeoutSeconds':plan['timeoutSeconds']})
@@ -56,7 +59,7 @@ def validate_plan(plan):
                          or any(budget[k] > previous['budget'][k] for k in METRIC_KEYS)):
             raise ValueError('LOD budget or distance ordering')
         previous = level
-    return __import__('json').loads(canonical(plan))
+    return json.loads(canonical(plan))
 
 
 def implementation():
@@ -94,11 +97,12 @@ def evaluate(source, output, plan, profile, candidates=None):
     am, _ = e.inventory(a, ar)
     if preview_issues(ar):
         raise ValueError('LOD0 exceeds individual preview pixel limit')
-    # Source self comparison establishes original native bounds and mandatory
-    # supported appearance, even if all candidate comparisons fail later.
-    reference = pair(a, ar, a, ar, profile)
-    if not e.numerical_pass(reference['equivalence']):
-        raise ValueError('source self comparison not numerically eligible')
+    # Do not compare a large original to itself: that could exceed the
+    # pair triangle cap even when every original/reduced pair is admissible.
+    decoded = decode_admitted(a,ar)
+    lo,hi = decoded['triangles'].min(axis=(0,1)),decoded['triangles'].max(axis=(0,1))
+    source_bounds = {'min':lo.tolist(),'max':hi.tolist(),'dimensions':(hi-lo).tolist()}
+    del decoded
     impl = implementation()
     exe, backend = e.blender_info() if candidates is None else (None, {'backend':'existing local candidates'})
     out = e.new_directory(output)
@@ -157,7 +161,7 @@ def evaluate(source, output, plan, profile, candidates=None):
                 raise RuntimeError('Blender binary changed')
     passed = not failures and len(rows)==len(plan['levels'])+1
     report = e.sealed({'format':'foundry.lod-assessment.v1','sourceSha256':digest(a),'plan':plan,
-        'profile':profile,'profileSha256':digest(canonical(profile)),'sourceSelf':reference,
+        'profile':profile,'profileSha256':digest(canonical(profile)),'sourceBounds':source_bounds,
         'levels':rows,'failedLevels':failures,'numericalDisposition':'PASS' if passed else 'FAIL',
         'implementation':impl,'backend':backend,'environment':e.environment(),**e.git_identity(),
         'visualReview':'NOT RUN','intendedUseReview':'NOT RUN','redistributionReview':'NOT RUN','disposition':'LOCAL ONLY'})
@@ -169,7 +173,7 @@ def evaluate(source, output, plan, profile, candidates=None):
             levels[i]['adjacentReceiptSha256']=rows[i]['adjacent']['equivalence']['receiptSha256']
         manifest={'format':'foundry.lod-family.v1','sourceSha256':digest(a),
             'assessmentSha256':report['receiptSha256'],'profileSha256':report['profileSha256'],
-            'levels':levels,'sourceBounds':reference['equivalence']['bounds'][0],
+            'levels':levels,'sourceBounds':source_bounds,
             'selection':{'maxSurfaceErrorM':plan['maxSurfaceErrorM'],'minDwellFrames':plan['minDwellFrames']},
             'residency':'single','texturePolicy':'independent embedded textures; no shared GPU ownership',
             'disposition':'local-preview-only'}
