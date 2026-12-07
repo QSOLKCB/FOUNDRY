@@ -37,7 +37,9 @@ class Measurements:
         if hashlib.sha256(raw).hexdigest() != seal:
             raise ValueError("receipt seal mismatch")
         payload = canonical({"receiptText": raw.decode("utf-8"),
-                             "receiptSha256": seal, "points": self.points,
+                             "receiptSha256": seal,
+                             "profileText": canonical(receipt["profile"]).decode("utf-8"),
+                             "points": self.points,
                              "masks": self.views})
         bundle = canonical({"format": "foundry.laboratory-measurements.v1",
                             "payload": payload.decode("utf-8"),

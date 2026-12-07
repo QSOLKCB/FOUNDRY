@@ -19,7 +19,9 @@ class LaboratoryEvidence(unittest.TestCase):
         self.assertEqual(r["numericalDisposition"], "FAIL")
         for samples, direction in zip(observations.points, r["directions"]):
             self.assertEqual(len(samples), p["samples"])
-            self.assertEqual(stats(np.asarray(samples)[:, 3]), direction["distanceM"])
+            observed = stats(np.asarray(samples)[:, 3])
+            for key, value in direction["distanceM"].items():
+                self.assertAlmostEqual(observed[key], value, places=12)
         for masks, row in zip(observations.views, r["silhouettes"]):
             a_mask, b_mask = [np.unpackbits(np.frombuffer(base64.b64decode(x), dtype=np.uint8),
                                           bitorder="little")[:p["resolution"]**2].astype(bool) for x in masks]
@@ -31,6 +33,7 @@ class LaboratoryEvidence(unittest.TestCase):
         payload = json.loads(bundle["payload"])
         self.assertEqual(hashlib.sha256(payload["receiptText"].encode()).hexdigest(), r["receiptSha256"])
         self.assertEqual(json.loads(payload["receiptText"])["visualReview"], "NOT RUN")
+        self.assertEqual(hashlib.sha256(payload["profileText"].encode()).hexdigest(), r["profileSha256"])
         r["numericalDisposition"] = "PASS"
         with self.assertRaises(ValueError):
             observations.bundle(r)

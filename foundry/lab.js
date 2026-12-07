@@ -69,8 +69,10 @@ async function inspect(file){
  return {file,identity:{name:file.name,sha256:await sha256(buffer),...stats},bounds:null};
 }
 async function decode(i){
+ if(stopped)throw Error("Laboratory stopped");
  const slot=slots[i],buffer=await bufferFor(slot.file);
  if(await sha256(buffer)!==slot.identity.sha256)throw Error("Selected file changed; reload the pair");
+ if(stopped)throw Error("Laboratory stopped");
  const model=await loadLocalModel(buffer,renderer.capabilities.maxTextureSize);
  if(stopped){disposeModel(model.group);throw Error("Laboratory stopped");}
  slot.bounds={min:model.sourceMin,max:model.sourceMax};
@@ -118,7 +120,9 @@ async function run(action,onError){
 async function loadPair(files){
  await run(async()=>{
   reset();sync();status("Inspecting selected pair…");
-  for(let i=0;i<2;i++)slots[i]=await inspect(files[i]);
+  for(let i=0;i<2;i++){
+   const slot=await inspect(files[i]);if(stopped)throw Error("Laboratory stopped");slots[i]=slot;
+  }
   combined=combinedBudget(slots.map(s=>s.identity));
   mode=combined.issues.length||$("sequential").checked?"sequential":"simultaneous";
   await decode(0);
@@ -183,7 +187,7 @@ function refresh(){
  const out=snapshot();if(!out)return;
  for(let i=0;i<2;i++)$(i?"candidateLabel":"sourceLabel").textContent=names[i]+" · "+slots[i].identity.name+" · "+slots[i].identity.sha256.slice(0,12)+(models[i]?"":" · not resident");
  $("report").textContent=JSON.stringify({...out,screenshot:capture},null,2);
- $("legend").textContent=measurement?"Sample distances: green ≤ "+measurement.receipt.profile.thresholds.surfaceP95M+" m; amber ≤ "+measurement.receipt.profile.thresholds.surfaceMaximumM+" m; red above maximum threshold. Not a continuous error bound.":"Measured heatmap unavailable without a matching bundle. Rendered normals are not authored-normal qualification.";
+ $("legend").textContent=measurement?"Sample distances: red > "+measurement.receipt.profile.thresholds.surfaceMaximumM+" m; otherwise amber > "+measurement.receipt.profile.thresholds.surfaceP95M+" m; otherwise green. Not a continuous error bound.":"Measured heatmap unavailable without a matching bundle. Rendered normals are not authored-normal qualification.";
 }
 for(const id of controls)$(id).oninput=()=>{capture=null;if(id==="silhouetteView")drawSilhouette();refresh();};
 function textureMaterial(record,m){

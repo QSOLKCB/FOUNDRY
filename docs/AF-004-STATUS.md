@@ -26,7 +26,10 @@ Acceptance status at publication of the implementation candidate:
 | Maintainer visual/intended-use/rights | NOT RUN — owner disposition required |
 
 The GitHub connector permits exact repository reads and writes but the
-local container cannot resolve github.com. No native execution or CI PASS
+local container cannot resolve github.com. Isolated V8 compilation of the five browser JS modules at commit
+1101198513241bcac86ff1158a522bef0b05e951 and three helper test groups
+(18 assertions, minimal assertion/UTF-8 adapters) passed. This is not native
+Bun, Chromium, or numerical qualification. No native execution or CI PASS
 is asserted. Use the exact PR head for qualification. No release or
 deployment is requested; Pages packaging continues to use the static
 allowlist. See [laboratory contract](LABORATORY.md).

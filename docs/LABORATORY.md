@@ -35,9 +35,7 @@ unchanged. The browser does not run the numerical engine.
    values, byte lengths and triangle counts. The browser displays the
    numerical checks and thresholds, profile and receipt identities. A
    measured point is mapped from the AF-002 common frame back to raw glTF
-   coordinates and then to the shared display frame. Green/amber/red
-   indicate distances at or below the P95 threshold, between thresholds, or
-   above the sampled maximum threshold. The point cloud is not an
+   coordinates and then to the shared display frame. Red indicates distances above the sampled maximum threshold; otherwise amber indicates distances above the P95 threshold; otherwise green. The point cloud is not an
    interpolated surface field or a certified global error bound.
 5. Select a measured silhouette view. Its pixel masks are the actual AF-002
    orthographic raster outputs: white intersection, blue source-only,
@@ -55,9 +53,9 @@ unchanged. The browser does not run the numerical engine.
 
 `foundry.laboratory-measurements.v1` contains a UTF-8 Python canonical JSON
 payload string and its SHA-256. The payload contains the unsealed canonical
-AF-002 receipt text and its seal, two arrays of actual sample positions and
+AF-002 receipt text and its seal, canonical profile text, two arrays of actual sample positions and
 distances, and two row-major little-bit-order base64 masks per measured
-view. Raster row zero is the bottom. The browser verifies both seals and
+view. Raster row zero is the bottom. The browser verifies the payload, receipt and profile seals and
 cross-checks sample count, distance mean/maximum, silhouette union,
 intersection and IoU. It also bounds shapes, sample and pixel counts,
 coordinates and file size. Maximum: 48 MiB bundle, 100,000 samples per
