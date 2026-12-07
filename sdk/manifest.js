@@ -81,7 +81,7 @@ export async function admitManifest(bytes,expectedSha256){
  const snapshot=bytes.slice(0),actual=await sha256(snapshot);
  assert(hash(expectedSha256)&&actual===expectedSha256,"manifest digest/pin mismatch");
  const m=parse(snapshot);assert(canonical(m)===new TextDecoder().decode(snapshot),"noncanonical manifest");
- return {manifest:validateManifest(m),sha256:actual};
+ return Object.freeze({manifest:validateManifest(m),sha256:actual});
 }
 function getJSON(bytes){const d=new DataView(bytes),n=d.getUint32(12,true);return {g:parse(new Uint8Array(bytes,20,n)),start:28+n,d};}
 function boundsOf(points){
@@ -94,6 +94,7 @@ function boundsOf(points){
 // Validate the original JSON fields before using any loader.
 function staticDescriptor(bytes,report){
  const {g,start,d}=getJSON(bytes);
+ assert(['materials','textures','images','samplers'].every(k=>g[k]===undefined||Array.isArray(g[k]))&&(g.scene===undefined||g.scene===0),"SDK static collections");
  assert(allowed(g,["asset","scene","scenes","nodes","meshes","materials","textures","images","samplers","buffers","bufferViews","accessors"])&&g.nodes.length===1&&g.meshes.length===1,"SDK static subset");
  const n=g.nodes[0];assert(allowed(n,["mesh","name","translation"])&&n.mesh===0&&(n.name===undefined||typeof n.name==="string"),"SDK mesh node");
  const pivot=n.translation===undefined?[0,0,0]:n.translation;assert(vec(pivot),"SDK translation");
@@ -102,8 +103,8 @@ function staticDescriptor(bytes,report){
  assert(allowed(g.asset,["version","generator","copyright"])&&[g.asset.generator,g.asset.copyright].every(x=>x===undefined||typeof x==="string"),"SDK asset metadata");
  const views=g.bufferViews,acc=g.accessors;
  assert(g.buffers.every(b=>allowed(b,["byteLength"]))&&views.every(v=>allowed(v,["buffer","byteOffset","byteLength","byteStride","target"])&&v.byteOffset!==null&&v.byteStride!==null&&(v.target===undefined||[34962,34963].includes(v.target))),"SDK buffer layout");
- assert(acc.every(a=>allowed(a,["bufferView","byteOffset","componentType","count","type","min","max"])&&a.byteOffset!==null),"SDK accessor layout");
- const seen=new Set(),points=[];
+ assert(acc.every(a=>allowed(a,["bufferView","byteOffset","componentType","count","type","min","max"])&&a.byteOffset!==null&&['min','max'].every(k=>a[k]===undefined||vec(a[k],{SCALAR:1,VEC2:2,VEC3:3}[a.type],-1e9,1e9))),"SDK accessor layout");
+ const seen=new Set(),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  function read(id,type,types,count){
   assert(integer(id,0,acc.length-1),"SDK accessor reference");const a=acc[id],v=views[a.bufferView];
   assert(a.type===type&&types.includes(a.componentType)&&(count===undefined||a.count===count),"SDK accessor format");
@@ -118,8 +119,8 @@ function staticDescriptor(bytes,report){
    const a=read(p.attributes[semantic],w===3?"VEC3":"VEC2",[5126],pos.count);
    for(let i=0;i<a.count;i++)for(let k=0;k<w;k++)assert(finite(a.get(i,k),-1e6,1e6),"SDK nonfinite attribute");
   }
-  if(p.material!==undefined&&(g.materials[p.material].pbrMetallicRoughness??{}).baseColorTexture!==undefined)assert(p.attributes.TEXCOORD_0!==undefined,"SDK texture requires UV");
-  const count=ix?.count??pos.count;for(let i=0;i<count;i++){const v=ix?ix.get(i):i;points.push([0,1,2].map(k=>pos.get(v,k)+pivot[k]));}
+  if(p.material!==undefined&&(g.materials[p.material]?.pbrMetallicRoughness??{}).baseColorTexture!==undefined)assert(p.attributes.TEXCOORD_0!==undefined,"SDK texture requires UV");
+  const count=ix?.count??pos.count;for(let i=0;i<count;i++){const v=ix?ix.get(i):i;for(let k=0;k<3;k++){const x=pos.get(v,k)+pivot[k];min[k]=Math.min(min[k],x);max[k]=Math.max(max[k],x);}}
  }
  assert(seen.size===acc.length,"SDK unused accessor");
  const materials=(g.materials??[]).map((m,index)=>{
@@ -131,7 +132,7 @@ function staticDescriptor(bytes,report){
  });
  for(const s of g.samplers??[])assert(allowed(s,["magFilter","minFilter","wrapS","wrapT"])&&(s.magFilter===undefined||[9728,9729].includes(s.magFilter))&&(s.minFilter===undefined||[9728,9729,9984,9985,9986,9987].includes(s.minFilter))&&["wrapS","wrapT"].every(k=>s[k]===undefined||[33071,33648,10497].includes(s[k])),"SDK texture sampler");
  for(const im of g.images??[])assert(allowed(im,["bufferView","mimeType","name"])&&(im.name===undefined||typeof im.name==="string"),"SDK embedded image");
- return {g,materials,bounds:boundsOf(points),pivot:[...pivot]};
+ assert(vec(min)&&vec(max),"native bounds range");return {g,materials,bounds:{min,max},pivot:[...pivot]};
 }
 export async function describeAsset(bytes,kind="static",maxTextureSize=PREVIEW.dimension){
  assert(bytes instanceof ArrayBuffer&&["static","rigged"].includes(kind),"asset kind");
