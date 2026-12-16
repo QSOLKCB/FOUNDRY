@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 
 ROOT=Path(__file__).resolve().parents[1]
-CORE=("sdk/manifest.js","sdk/runtime.js","foundry/glb.js","foundry/rig-format.js","LICENSE")
+CORE=("sdk/manifest.js","sdk/palette.js","sdk/runtime.js","foundry/glb.js","foundry/rig-format.js","LICENSE")
 THREE=("sdk/three.js","foundry/rig-pose.js","foundry/preview-resources.js",
        "vendor/three/build/three.module.min.js","vendor/three/build/three.core.min.js",
        "vendor/three/examples/jsm/loaders/GLTFLoader.js","vendor/three/examples/jsm/utils/BufferGeometryUtils.js","vendor/three/LICENSE")

@@ -180,7 +180,7 @@ uv run --no-project python scripts/sdk_bundle.py /tmp/foundry-sdk-three --three
 uv run --no-project python scripts/serve.py --port 8000
 ```
 
-The bundle script copies only the explicit runtime dependency closure
+The bundle script copies the explicit runtime closure including sdk/palette.js
 and notices, plus an inventory of exact byte hashes and a sealed
 inventory payload. No private assets or lab scripts. Serve those files
 from the consuming application's own local static host, preserving

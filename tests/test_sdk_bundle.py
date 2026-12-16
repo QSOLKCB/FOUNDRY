@@ -14,6 +14,7 @@ class SDKBundleTests(unittest.TestCase):
                 out=Path(t)/str(include)
                 receipt=bundle(out,include)
                 expected=set(CORE+(THREE if include else ()))
+                self.assertIn("sdk/palette.js", receipt["files"])
                 self.assertEqual(set(receipt["files"]),expected)
                 self.assertEqual({str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()},expected|{"runtime-inventory.json"})
                 for name,item in receipt["files"].items():
