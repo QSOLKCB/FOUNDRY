@@ -18,13 +18,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
-        with:
-          bun-version: '1.2.14'
-      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca # v6.0.1
-        with:
-          version: '0.8.22'
-          enable-cache: false
+      - uses: ./.github/actions/foundry-tools
       - run: |
           git rev-parse HEAD
           git rev-parse HEAD^{tree}
@@ -45,13 +39,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca
-        with:
-          version: '0.8.22'
-          enable-cache: false
-      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
-        with:
-          bun-version: '1.2.14'
+      - uses: ./.github/actions/foundry-tools
       - run: uv run --no-project --with playwright==1.56.0 python -m playwright install --with-deps chromium
       - run: |
           uv run --no-project --with playwright==1.56.0 python scripts/smoke_foundry.py --evidence "${{ runner.temp }}/foundry-browser"
@@ -83,13 +71,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
-        with:
-          bun-version: '1.2.14'
-      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca
-        with:
-          version: '0.8.22'
-          enable-cache: false
+      - uses: ./.github/actions/foundry-tools
       - name: Install supported Blender backend
         run: |
           sudo apt-get update
@@ -119,13 +101,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
-        with:
-          bun-version: '1.2.14'
-      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca
-        with:
-          version: '0.8.22'
-          enable-cache: false
+      - uses: ./.github/actions/foundry-tools
       - name: Exact-head numerical and CLI regressions
         run: |
           git rev-parse HEAD
