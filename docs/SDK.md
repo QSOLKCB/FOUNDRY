@@ -204,3 +204,18 @@ consumer decision. Receipts are not freshly recomputed qualification
 and the current package format deliberately stays local-preview-only.
 No promotion, rights grants, private asset publication, downstream
 repository changes or claims of universal glTF compatibility.
+
+## Local editor palette
+
+For an editor such as Gmakyr, select exactly one local asset package. Obtain its manifest digest independently from the builder or an existing trusted record.
+
+```js
+import {inspectPaletteItem} from './sdk/palette.js';
+const item = await inspectPaletteItem(await manifestFile.arrayBuffer(),
+  resources.map(file => [file.name, file]), expectedManifestSha256);
+console.log(item.assetId, item.size, item.levels, item.provenance);
+```
+
+The SDK verifies the pin, all referenced bytes, native descriptors and receipt identities and checks default budgets before returning an immutable summary. Centre and full dimensions in metres describe the level-zero bounds in the source frame (bind pose for a rig). Planar assets can have zero thickness. Each detail level reports triangles, bytes and transition distances. These are advisory measurements. The consumer owns placement and collision. No resource bytes, URLs or authority to redistribute are returned. Display provenance as untrusted text and keep it private.
+
+The directory Kavex/GameDev-Resources at f7c89aae1128fe1ab5f5acaec4c1ab76ee87c7c3 highlights the need to check each item's licence. No listing, code or asset was imported. Prices and directory labels establish no rights. Existing SDK packages remain local-preview-only with rights NOT REVIEWED.
