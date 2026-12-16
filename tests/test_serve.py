@@ -11,6 +11,13 @@ spec.loader.exec_module(serve)
 
 
 class ServerPolicy(unittest.TestCase):
+    def test_palette_entry(self):
+        name = "sdk/palette.js"
+        self.assertEqual(serve.public_relative("/" + name), name)
+        self.assertEqual(serve.public_path("/" + name), ROOT / name)
+        with serve.open_public(name) as f:
+            self.assertEqual(f.read(), (ROOT / name).read_bytes())
+
     def test_only_allowlisted_files(self):
         for relative in serve.ALLOWED:
             self.assertEqual(serve.public_path("/" + relative), ROOT / relative)

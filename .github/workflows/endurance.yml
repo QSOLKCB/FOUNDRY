@@ -15,17 +15,15 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: '1.2.14'
-      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca
-        with:
-          version: '0.8.22'
-          enable-cache: false
+      - name: Install verified uv 0.8.22
+        run: bash .github/scripts/install-uv.sh
       - name: Install supported local tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends blender
+          sudo apt-get install -y --no-install-recommends blender python3-numpy
           uv run --no-project --python 3.13 --with-requirements requirements-af002.txt --with playwright==1.56.0 python -m playwright install --with-deps chromium
       - name: Full exact-head endurance
         run: |
