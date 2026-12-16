@@ -7,13 +7,21 @@ import json
 import struct
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(args, **options):
-    return subprocess.run(args, cwd=ROOT, check=True, text=True, timeout=660, **options)
+    try:
+        return subprocess.run(args, cwd=ROOT, check=True, text=True, timeout=660, **options)
+    except subprocess.CalledProcessError as error:
+        # Blender writes Python diagnostics to stdout as well as stderr.
+        for output in (error.stdout, error.stderr):
+            if output:
+                print(output[-8192:], file=sys.stderr)
+        raise
 
 
 def require(condition, message):
